@@ -8,8 +8,8 @@
 <meta property="og:description" content="Calcula tu promedio ponderado y la nota que necesitas. Funciona sin conexión.">
 <meta property="og:url" content="https://arturoa8.github.io/mi-promedio/">
 <meta property="og:image" content="https://arturoa8.github.io/mi-promedio/icons/icon-512.png">
-<meta name="theme-color" content="#f6e7db" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#38271b" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#eef0f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1014" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mi promedio">
@@ -17,19 +17,20 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <link rel="stylesheet" href="./styles.css">
-</head><body><main>
+</head><body><main id="home">
 <header class="hero">
-  <h1 class="eyebrow">Promedio ponderado acumulado</h1>
+  <h1 class="eyebrow" id="what">Promedio ponderado de la carrera</h1>
   <p class="big" id="ppa">–</p>
   <p class="mut" id="sub"></p>
-  <figure class="trend" id="trend" hidden>
-    <figcaption><span>Promedio por ciclo</span><span id="cap"></span></figcaption>
-    <div class="plot">
-      <div id="bars" role="group" aria-label="Promedio de cada ciclo"></div>
-      <div class="pass" id="passline"><span id="passlabel"></span></div>
+  <div id="views" hidden>
+    <div class="seg" role="group" aria-label="Qué promediar">
+      <button type="button" data-view="all" aria-pressed="true">Carrera</button>
+      <button type="button" data-view="last" aria-pressed="false">Últimos 3</button>
+      <button type="button" data-view="pick" aria-pressed="false">Elegir</button>
     </div>
-  </figure>
-  <div id="aviso" role="alert"></div>
+    <label class="check" id="sumwrap" hidden><input type="checkbox" id="summers"> Contar los veranos entre los 3</label>
+    <p class="mut" id="hint" hidden>Toca los ciclos que quieras sumar.</p>
+  </div>
 </header>
 
 <section class="sheet guide" id="guia" hidden>
@@ -46,6 +47,9 @@
   <p class="mut"><b>Para instalarla:</b> en iPhone (Safari), Compartir → Agregar a inicio. En Android (Chrome), menú ⋮ → Instalar aplicación. En iPhone la app instalada guarda sus datos aparte de Safari: instálala antes de escribir tus notas.</p>
 </section>
 
+<section class="grid" id="grid" aria-label="Ciclos"></section>
+<button type="button" class="add" id="addc" hidden>+ Agregar ciclo</button>
+
 <div class="sheet" id="meta" hidden><details>
   <summary><span class="label"><b>Meta de PPA</b><small>Cuánto necesitas promediar</small></span></summary>
   <div class="body">
@@ -53,9 +57,6 @@
     <p class="result" id="mr" role="status"></p>
   </div>
 </details></div>
-
-<div class="sheet" id="list"></div>
-<button type="button" id="addc" hidden>+ Agregar ciclo</button>
 
 <div class="sheet tools">
   <details><summary><span>Ajustes</span></summary><div class="body">
@@ -72,10 +73,12 @@
 </div>
 
 <footer class="mut">Tus notas se guardan solo en este dispositivo.</footer>
-<div id="st" role="status"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <noscript><p>Esta calculadora necesita JavaScript.</p></noscript>
 </main>
+<section class="screen" id="screen" aria-label="Detalle del ciclo" hidden></section>
+<div id="aviso" role="alert" title="Toca para cerrar"></div>
+<div id="st" role="status"></div>
 <script src="./calculo.js"></script>
 <script src="./app.js"></script>
 </body></html>

@@ -2,6 +2,11 @@
 const KEY='mi-promedio:v1';
 const $=id=>document.getElementById(id), open=new Set(), updaters=[];
 let data={cycles:[]}, settings={...DEFAULTS};
+// Qué promedia la cabecera y qué ciclo está abierto. Nada de esto se guarda.
+let view='all', current=null, anim=null;
+const picked=new Set(), HUES=[250,185,150,95,70,35,10,345,310,275];
+const calm=matchMedia('(prefers-reduced-motion: reduce)');
+const hue=i=>HUES[i%HUES.length];
 
 function el(tag,props={},...kids){const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n}
 function button(text,onclick,className=''){return el('button',{type:'button',textContent:text,onclick,className})}
@@ -84,6 +89,9 @@ function evaluations(body,m){
 
 function courseView(cy,m,key){
   const {d,body,name,detail,val}=fold(key,'course'),info=el('p'),over=el('p',{className:'bad'}),goal=el('label',{className:'goal'});
+  // Barra de pesos: el ancho es cuánto vale cada evaluación y el relleno, la nota.
+  const bar=el('span',{className:'strip',ariaHidden:'true'});
+  if(m.e!==undefined){for(const _ of parse(m.e))bar.append(el('span',{},el('i')));d.firstChild.append(bar)}
   body.append(el('div',{className:'two name'},field('Curso',m.n,v=>m.n=v),field('Créditos',m.c,v=>m.c=num(v)??0,'decimal')));
   let target=settings.pass;
   const acts=el('div',{className:'acts'});
@@ -110,6 +118,15 @@ function courseView(cy,m,key){
     over.textContent=high?'Hay una nota mayor que la máxima ('+settings.max+'). Revísala.':'';
     over.hidden=!high;
     if(m.e===undefined)return;
+    const parts=parse(m.e);
+    bar.hidden=!parts.some(x=>num(x.p)>0);
+    parts.forEach((x,i)=>{
+      const seg=bar.children[i];if(!seg)return;
+      const p=num(x.p)||0,g=num(x.g);
+      seg.style.flex=p+' '+p+' 0';seg.hidden=!p;
+      seg.firstChild.style.transform='scaleY('+Math.min(1,(g??0)/settings.max)+')';
+      seg.firstChild.className=g!==null&&g<settings.pass?'low':'';
+    });
     goal.hidden=!(r.total===100&&r.pend);
     if(r.total!==100){info.textContent='Los pesos suman '+r.total+'%, deben sumar 100%.';info.className='result bad';return}
     info.className='result';
@@ -120,63 +137,132 @@ function courseView(cy,m,key){
   return d;
 }
 
-function cycleView(cy,i){
-  const {d,body,name,detail,val}=fold('c'+i,'cycle'),acc=el('p',{className:'mut'});
-  body.append(el('div',{className:'two'},field('Nombre del ciclo',cy.n,v=>cy.n=v)),acc);
-  if(!cy.m.length)body.append(el('p',{className:'mut',textContent:'Agrega los cursos de este ciclo con “+ Curso”.'}));
-  cy.m.forEach((m,j)=>body.append(courseView(cy,m,'c'+i+'m'+j)));
-  const add=button('+ Curso',()=>{cy.m.push({n:'',c:3,e:'25: 25: 25: 25:'});open.add('c'+i+'m'+(cy.m.length-1));save();render()});
-  body.append(el('div',{className:'acts'},add,remove('Borrar ciclo',()=>{data.cycles.splice(i,1);open.clear()})));
+// ---- inicio: una portada por ciclo ----
+function chosen(){
+  if(view==='last')return lastCycles(data.cycles,3,settings.rounding,$('summers').checked);
+  if(view==='pick')return data.cycles.filter(c=>picked.has(c));
+  return data.cycles;
+}
+const pendingIn=cy=>cy.m.filter(m=>course(m,settings.rounding).g===null).length;
+
+function cover(cy,i){
+  const name=el('b'),value=el('strong'),detail=el('small');
+  const b=el('button',{type:'button',className:'cover'},name,value,detail);
+  b.dataset.i=i;b.style.setProperty('--h',hue(i));
+  b.onclick=()=>{
+    if(view!=='pick'){openCycle(i,b);return}
+    picked.has(cy)?picked.delete(cy):picked.add(cy);refresh();
+  };
   updaters.push(()=>{
-    const t=totals(cy.m,settings.rounding),pending=cy.m.filter(m=>course(m,settings.rounding).g===null).length;
+    const t=totals(cy.m,settings.rounding),pending=pendingIn(cy),included=chosen().includes(cy);
     name.textContent=cy.n||'Ciclo sin nombre';
+    value.textContent=avg(t);
     detail.textContent=plural(cy.m.length,'curso')+' · '+plural(t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
-    val.textContent=avg(t);
-    acc.textContent='PPA al cierre de este ciclo: '+avg(total(data.cycles.slice(0,i+1)));
+    b.classList.toggle('now',i===data.cycles.length-1);
+    b.classList.toggle('summer',isSummer(cy));
+    b.classList.toggle('off',view!=='all'&&!included);
+    if(view==='pick')b.setAttribute('aria-pressed',included);else b.removeAttribute('aria-pressed');
   });
-  return d;
+  return b;
+}
+
+function header(){
+  const graded=data.cycles.filter(c=>totals(c.m,settings.rounding).c);
+  $('views').hidden=graded.length<2&&view==='all';
+  const list=chosen(),t=totals(allCourses(list),settings.rounding);
+  $('what').textContent=view==='all'?'Promedio ponderado de la carrera':view==='pick'?'Promedio de los ciclos elegidos':list.map(c=>c.n||'Ciclo sin nombre').join(' · ')||'Aún no hay ciclos que contar';
+  $('ppa').textContent=avg(t);$('ppa').classList.toggle('empty',!t.c);
+  $('sub').textContent=plural(t.c,'crédito')+' con nota';
+  $('sumwrap').hidden=view!=='last'||!data.cycles.some(isSummer);
+  $('hint').hidden=view!=='pick';
+  for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
+}
+
+// Meta: cuánto promediar en los créditos que faltan, sobre toda la carrera.
+function goalResult(){
+  const t=total(data.cycles),goal=num($('mt').value),n=num($('mc').value),r=$('mr');
+  if(goal===null||!n){r.textContent='Completa ambos campos.';return}
+  const need=(goal*(t.c+n)-t.s)/n;
+  r.textContent=need>settings.max?'No es posible con '+n+' créditos.':need<=0?'Ya está asegurado.':'Necesitas promediar '+need.toFixed(2)+' en esos '+n+' créditos.';
+}
+
+// ---- pantalla de un ciclo ----
+function cycleScreen(){
+  const screen=$('screen'),i=current,cy=data.cycles[i],keep=screen.scrollTop;
+  screen.textContent='';screen.style.setProperty('--h',hue(i));
+  const title=el('h2'),value=el('p',{className:'big'}),meta=el('p',{className:'meta'});
+  const top=el('header',{className:'top'},button('‹ Mi carrera',()=>history.back(),'back'),title,value,meta);
+  const inner=el('div',{className:'inner'});
+  if(!cy.m.length)inner.append(el('p',{className:'mut',textContent:'Agrega los cursos de este ciclo con “+ Curso”.'}));
+  cy.m.forEach((m,j)=>inner.append(courseView(cy,m,'c'+i+'m'+j)));
+  inner.append(button('+ Curso',()=>{cy.m.push({n:'',c:3,e:'25: 25: 25: 25:'});open.add('c'+i+'m'+(cy.m.length-1));save();render()},'primary wide'));
+  const edit=fold('e'+i,'edit');
+  edit.name.textContent='Editar ciclo';
+  edit.body.append(
+    field('Nombre del ciclo',cy.n,v=>cy.n=v),
+    el('div',{className:'acts'},remove('Borrar ciclo',()=>{data.cycles.splice(i,1);picked.delete(cy);open.clear();current=null;history.back()})));
+  inner.append(el('div',{className:'sheet'},edit.d));
+  screen.append(top,inner);
+  updaters.push(()=>{
+    const t=totals(cy.m,settings.rounding),pending=pendingIn(cy);
+    title.textContent=cy.n||'Ciclo sin nombre';
+    value.textContent=avg(t);value.classList.toggle('empty',!t.c);
+    meta.textContent=plural(t.c,'crédito')+' con nota'+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado al cierre: '+avg(total(data.cycles.slice(0,i+1)));
+  });
+  screen.scrollTop=keep;
+}
+
+// La pantalla crece desde la portada que se tocó y vuelve a ella al salir.
+function clipTo(tile){
+  const a=tile.getBoundingClientRect(),s=$('screen').getBoundingClientRect();
+  return 'inset('+(a.top-s.top)+'px '+(s.right-a.right)+'px '+(s.bottom-a.bottom)+'px '+(a.left-s.left)+'px round 20px)';
+}
+const FULL='inset(0px 0px 0px 0px round 0px)';
+const tileOf=i=>$('grid').querySelector('[data-i="'+i+'"]');
+
+function showCycle(i,tile){
+  const screen=$('screen');
+  anim?.cancel();current=i;screen.hidden=false;
+  $('home').inert=true;document.documentElement.classList.add('locked');
+  render();screen.scrollTop=0;
+  if(tile)anim=screen.animate(calm.matches?[{opacity:0},{opacity:1}]:[{clipPath:clipTo(tile)},{clipPath:FULL}],{duration:calm.matches?180:320,easing:'cubic-bezier(.32,.72,0,1)'});
+  screen.querySelector('.back').focus({preventScroll:true});
+}
+function openCycle(i,tile){history.pushState({cycle:i},'');showCycle(i,tile)}
+
+function hideCycle(){
+  const screen=$('screen'),i=current;
+  if(screen.hidden)return;
+  anim?.cancel();current=null;
+  $('home').inert=false;document.documentElement.classList.remove('locked');
+  const tile=i===null?null:tileOf(i);
+  const done=()=>{screen.hidden=true;screen.textContent=''};
+  if(!tile){done();render();return}
+  anim=screen.animate(calm.matches?[{opacity:1},{opacity:0}]:[{clipPath:FULL},{clipPath:clipTo(tile)}],{duration:calm.matches?150:240,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+  anim.onfinish=()=>{done();anim.cancel()};
+  tile.focus({preventScroll:true});
+}
+// El botón "atrás" del celular cierra el ciclo en vez de salir de la app.
+function syncScreen(){
+  const i=history.state?.cycle;
+  if(data.cycles[i])showCycle(i);else hideCycle();
 }
 
 function addCycle(){
   data.cycles.push({n:data.cycles.length?'Nuevo ciclo':'1er ciclo',m:[]});
-  open.add('c'+(data.cycles.length-1));save();render();
-}
-
-// Barras del promedio de los últimos ciclos; la línea marca la nota aprobatoria.
-function trend(){
-  const items=data.cycles.map(c=>({n:c.n||'Ciclo sin nombre',t:totals(c.m,settings.rounding)})).filter(x=>x.t.c).slice(-12);
-  $('trend').hidden=items.length<2;
-  if(items.length<2)return;
-  const bars=$('bars');bars.textContent='';
-  const pick=(b,x)=>{for(const o of bars.children)o.classList.toggle('on',o===b);$('cap').textContent=x.n+' · '+avg(x.t)};
-  for(const x of items){
-    const fill=el('i');fill.style.height=Math.min(100,x.t.s/x.t.c/settings.max*100)+'%';
-    const b=el('button',{type:'button',className:'bar',ariaLabel:x.n+': '+avg(x.t)},fill);
-    b.onclick=b.onfocus=b.onpointerenter=()=>pick(b,x);
-    bars.append(b);
-  }
-  const last=()=>pick(bars.lastChild,items.at(-1));
-  bars.onpointerleave=e=>{if(e.pointerType==='mouse')last()};
-  last();
-  $('passline').style.bottom=settings.pass/settings.max*100+'%';
-  $('passlabel').textContent=settings.pass;
+  const i=data.cycles.length-1;
+  open.add('e'+i);save();render();openCycle(i,tileOf(i));
 }
 
 function render(){
   updaters.length=0;
-  const list=$('list');list.textContent='';
-  data.cycles.forEach((cy,i)=>list.prepend(cycleView(cy,i)));
+  const grid=$('grid');grid.textContent='';
+  for(let i=data.cycles.length-1;i>=0;i--)grid.append(cover(data.cycles[i],i));
   const empty=!data.cycles.length;
+  if(empty)view='all';
   $('guia').hidden=!empty;$('meta').hidden=empty;$('addc').hidden=empty;
-  updaters.push(()=>{
-    const t=total(data.cycles);
-    $('ppa').textContent=avg(t);$('ppa').classList.toggle('empty',!t.c);$('sub').textContent=plural(t.c,'crédito')+' con nota';
-    trend();
-    const goal=num($('mt').value),n=num($('mc').value),r=$('mr');
-    if(goal===null||!n){r.textContent='Completa ambos campos.';return}
-    const need=(goal*(t.c+n)-t.s)/n;
-    r.textContent=need>settings.max?'No es posible con '+n+' créditos.':need<=0?'Ya está asegurado.':'Necesitas promediar '+need.toFixed(2)+' en esos '+n+' créditos.';
-  });
+  updaters.push(header,goalResult);
+  if(data.cycles[current])cycleScreen();
   refresh();
 }
 
@@ -223,14 +309,14 @@ async function importData(file){
     let parsed;
     try{parsed=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}catch(e){throw new Error('El archivo no es un JSON válido.')}
     next=cleanData(parsed);
-  }catch(e){backupMessage('No se importó. '+e.message,true);warn('No se importó. '+e.message);scrollTo({top:0,behavior:'smooth'});return}
+  }catch(e){backupMessage('No se importó. '+e.message,true);warn('No se importó. '+e.message);return}
   warn('');
   const nextSettings=next.settings??settings;
   const t=totals(allCourses(next.cycles),nextSettings.rounding);
   const question='El archivo tiene '+describe(next.cycles)+' (PPA '+avg(t)+', '+t.c+' créditos).\n\n'+
     (data.cycles.length?'Reemplazará tus datos actuales ('+describe(data.cycles)+'). ¿Continuar?':'¿Cargarlo?');
   if(!confirm(question)){backupMessage('Importación cancelada. No cambió nada.');return}
-  data={cycles:next.cycles};settings=nextSettings;open.clear();
+  data={cycles:next.cycles};settings=nextSettings;open.clear();picked.clear();view='all';
   const saved=save();showSettings();render();
   backupMessage(saved?'Respaldo importado.':'Se cargó el respaldo, pero no se pudo guardar.',!saved);
 }
@@ -239,14 +325,24 @@ async function importData(file){
 for(const [value,r] of Object.entries(ROUNDING))$('s-round').append(el('option',{value,textContent:r.label}));
 $('mt').oninput=$('mc').oninput=refresh;
 // Anima solo lo que la persona abre, no lo que se vuelve a dibujar.
-document.querySelector('main').addEventListener('click',e=>e.target.closest('summary')?.parentElement.classList.add('anim'));
+document.addEventListener('click',e=>e.target.closest('summary')?.parentElement.classList.add('anim'));
 $('addc').onclick=$('first').onclick=addCycle;
 $('s-pass').onchange=$('s-max').onchange=$('s-round').onchange=changeSettings;
 $('export').onclick=exportData;
 $('import').onclick=$('first-import').onclick=()=>$('file').click();
 $('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(f)importData(f)};
 // Si la app está abierta en dos pestañas, evita que una pise a la otra.
-addEventListener('storage',e=>{if(e.key===KEY){load();showSettings();render()}});
+addEventListener('storage',e=>{if(e.key===KEY){load();picked.clear();showSettings();render();syncScreen()}});
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{
+  view=b.dataset.view;
+  if(view==='pick'&&!picked.size)for(const c of lastCycles(data.cycles,3,settings.rounding,true))picked.add(c);
+  refresh();
+};
+$('summers').onchange=refresh;
+$('aviso').onclick=()=>warn('');
+addEventListener('popstate',syncScreen);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&current!==null&&!e.target.matches?.('input,select'))history.back()});
+history.scrollRestoration='manual';
 
-load();showSettings();render();
+load();showSettings();render();syncScreen();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});

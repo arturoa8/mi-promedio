@@ -23,6 +23,11 @@ function course(m,rounding='int'){
 }
 function totals(ms,rounding){let c=0,s=0;for(const m of ms){const g=course(m,rounding).g,cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g}}return {c,s}}
 const avg=t=>t.c?(t.s/t.c).toFixed(2):'–';
+const isSummer=cy=>/verano/i.test(cy.n);
+// Los últimos n ciclos que ya tienen alguna nota; los veranos se cuentan solo si se pide.
+function lastCycles(cycles,n,rounding,summers=false){
+  return cycles.filter(cy=>(summers||!isSummer(cy))&&totals(cy.m,rounding).c>0).slice(-n);
+}
 
 // ---- validación ----
 const NUMERIC=/^[\d.,]*$/;
@@ -81,4 +86,4 @@ function cleanData(d){
   return out;
 }
 
-if(typeof module!=='undefined')module.exports={num,parse,pack,course,totals,avg,cleanData,cleanSettings,ROUNDING,DEFAULTS};
+if(typeof module!=='undefined')module.exports={num,parse,pack,course,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,ROUNDING,DEFAULTS};

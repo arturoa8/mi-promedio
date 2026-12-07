@@ -7,8 +7,12 @@ instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
 
 1. Crea un ciclo y agrega tus cursos con sus créditos.
 2. Escribe el peso y la nota de cada evaluación (deja vacías las pendientes).
-3. En **Ajustes** puedes cambiar la nota aprobatoria, la máxima y el redondeo.
-4. En **Respaldo** exporta una copia de tus notas de vez en cuando.
+3. Toca la portada de un ciclo para ver y editar sus cursos. En la barra de cada
+   curso, el ancho es el peso de la evaluación y el relleno, tu nota.
+4. Arriba puedes promediar toda la carrera, los últimos 3 ciclos o los que elijas.
+   Un ciclo cuenta como verano si su nombre contiene "verano".
+5. En **Ajustes** puedes cambiar la nota aprobatoria, la máxima y el redondeo.
+6. En **Respaldo** exporta una copia de tus notas de vez en cuando.
 
 ## Instalar
 
