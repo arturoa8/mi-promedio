@@ -4,6 +4,8 @@ const $=id=>document.getElementById(id), open=new Set(), updaters=[];
 let data={cycles:[]}, settings={...DEFAULTS};
 // Qué promedia la cabecera y qué ciclo está abierto. Nada de esto se guarda.
 let view='all', current=null, anim=null;
+// Ciclo que se está cerrando y si ya se pidió volver.
+let closing=null, leaving=false;
 const picked=new Set(), HUES=[250,185,150,95,70,35,10,345,310,275];
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 const hue=i=>HUES[i%HUES.length];
@@ -22,9 +24,12 @@ function setNumber(node,text){
   node.replaceChildren(whole,dec?el('span',{className:'dec',textContent:'.'+dec}):'');
 }
 // Entrada escalonada: se quita al terminar para que no se repita al redibujar.
+const staggers=new WeakMap();
 function stagger(target,name,items){
   [...items].forEach((n,i)=>n.style.setProperty('--n',Math.min(i,8)));
-  target.classList.add(name);setTimeout(()=>target.classList.remove(name),950);
+  // El plazo anterior se anula: si no, cortaba la entrada al volver a abrir enseguida.
+  clearTimeout(staggers.get(target));
+  target.classList.add(name);staggers.set(target,setTimeout(()=>target.classList.remove(name),950));
 }
 const allCourses=cycles=>cycles.flatMap(c=>c.m);
 const total=cycles=>totals(allCourses(cycles),settings.rounding);
@@ -216,7 +221,7 @@ function cover(cy,i){
   const b=el('button',{type:'button',className:'cover'},el('span',{className:'core'},name,value,detail,icon('arrow','go')));
   b.dataset.i=i;b.style.setProperty('--h',hue(i));
   b.onclick=()=>{
-    if(view!=='pick'){openCycle(i,b);return}
+    if(view!=='pick'){openCycle(i);return}
     picked.has(cy)?picked.delete(cy):picked.add(cy);refresh();
   };
   updaters.push(()=>{
@@ -258,7 +263,7 @@ function cycleScreen(){
   const screen=$('screen'),i=current,cy=data.cycles[i],keep=screen.scrollTop;
   screen.textContent='';screen.style.setProperty('--h',hue(i));
   const title=el('h2'),value=el('p',{className:'big'}),meta=el('p',{className:'meta'});
-  const back=button('',()=>history.back(),'back');
+  const back=button('',leave,'back');
   back.append(icon('back'),'Mi carrera');
   const nav=el('nav',{className:'island-nav'},back);
   const top=el('header',{className:'top'},el('div',{className:'panel'},title,value,meta));
@@ -272,7 +277,7 @@ function cycleScreen(){
   edit.name.textContent='Editar ciclo';
   edit.body.append(
     field('Nombre del ciclo',cy.n,v=>cy.n=v),
-    el('div',{className:'acts'},remove('Borrar ciclo',()=>{data.cycles.splice(i,1);picked.delete(cy);open.clear();current=null;history.back()})));
+    el('div',{className:'acts'},remove('Borrar ciclo',()=>{data.cycles.splice(i,1);picked.delete(cy);open.clear();current=null;leave()})));
   inner.append(el('div',{className:'sheet'},edit.d));
   screen.append(nav,top,inner);
   updaters.push(()=>{
@@ -291,40 +296,61 @@ function clipTo(tile){
 }
 const FULL='inset(0px 0px 0px 0px round 0px)';
 const tileOf=i=>$('grid').querySelector('[data-i="'+i+'"]');
+// Recorte que hay ahora en pantalla si la transición va a medias.
+function clipNow(){
+  const c=getComputedStyle($('screen')).clipPath;
+  return c.startsWith('inset')?c:null;
+}
 
-function showCycle(i,tile){
+function showCycle(i,animate){
   const screen=$('screen');
-  anim?.cancel();current=i;screen.hidden=false;shown=new WeakMap();
+  // Si se vuelve a entrar al ciclo que se estaba cerrando, sigue desde donde iba.
+  const from=closing===i?clipNow():null;
+  anim?.cancel();closing=null;screen.style.pointerEvents='';
+  current=i;screen.hidden=false;shown=new WeakMap();
   $('home').inert=true;document.documentElement.classList.add('locked');
   render();screen.scrollTop=0;
-  if(tile&&!calm.matches)stagger(screen,'enter',screen.querySelector('.inner').children);
-  if(tile)anim=screen.animate(calm.matches?[{opacity:0},{opacity:1}]:[{clipPath:clipTo(tile)},{clipPath:FULL}],{duration:calm.matches?180:320,easing:'cubic-bezier(.32,.72,0,1)'});
+  // La portada se busca después de redibujar: la que se tocó ya no está en la página.
+  const tile=animate?tileOf(i):null;
+  if(tile){
+    if(!calm.matches)stagger(screen,'enter',screen.querySelector('.inner').children);
+    anim=screen.animate(calm.matches?[{opacity:0},{opacity:1}]:[{clipPath:from??clipTo(tile)},{clipPath:FULL}],{duration:calm.matches?180:320,easing:'cubic-bezier(.32,.72,0,1)'});
+  }
   screen.querySelector('.back').focus({preventScroll:true});
 }
-function openCycle(i,tile){history.pushState({cycle:i},'');showCycle(i,tile)}
+function openCycle(i){leaving=false;history.pushState({cycle:i},'');showCycle(i,true)}
 
-function hideCycle(){
+function hideCycle(instant){
   const screen=$('screen'),i=current;
-  if(screen.hidden)return;
+  if(screen.hidden||closing!==null)return;
+  const from=clipNow()??FULL;
   anim?.cancel();current=null;
   $('home').inert=false;document.documentElement.classList.remove('locked');
-  const tile=i===null?null:tileOf(i);
-  const done=()=>{screen.hidden=true;screen.textContent=''};
+  const tile=i===null||instant?null:tileOf(i);
+  const done=()=>{closing=null;screen.style.pointerEvents='';screen.hidden=true;screen.textContent=''};
   if(!tile){done();render();return}
-  anim=screen.animate(calm.matches?[{opacity:1},{opacity:0}]:[{clipPath:FULL},{clipPath:clipTo(tile)}],{duration:calm.matches?150:240,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
-  anim.onfinish=()=>{done();anim.cancel()};
+  // Mientras se cierra, los toques llegan a las portadas de abajo.
+  closing=i;screen.style.pointerEvents='none';
+  const a=anim=screen.animate(calm.matches?[{opacity:1},{opacity:0}]:[{clipPath:from},{clipPath:clipTo(tile)}],{duration:calm.matches?150:240,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+  a.onfinish=()=>{if(anim!==a)return;done();a.cancel()};
   tile.focus({preventScroll:true});
 }
+// Se vuelve una sola vez: un segundo toque antes de "popstate" retrocedía de más y salía de la app.
+function leave(){
+  if(leaving||history.state?.cycle===undefined)return;
+  leaving=true;history.back();
+}
 // El botón "atrás" del celular cierra el ciclo en vez de salir de la app.
-function syncScreen(){
+function syncScreen(instant){
+  leaving=false;
   const i=history.state?.cycle;
-  if(data.cycles[i])showCycle(i);else hideCycle();
+  if(data.cycles[i])showCycle(i);else hideCycle(instant);
 }
 
 function addCycle(){
   data.cycles.push({n:data.cycles.length?'Nuevo ciclo':'1er ciclo',m:[]});
   const i=data.cycles.length-1;
-  open.add('e'+i);save();render();openCycle(i,tileOf(i));
+  open.add('e'+i);save();render();openCycle(i);
 }
 
 function render(){
@@ -413,8 +439,9 @@ for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{
 };
 $('summers').onchange=refresh;
 $('aviso').onclick=()=>warn('');
-addEventListener('popstate',syncScreen);
-addEventListener('keydown',e=>{if(e.key==='Escape'&&current!==null&&!e.target.matches?.('input,select'))history.back()});
+// Si el gesto de volver del celular ya animó la pantalla, no se anima otra vez.
+addEventListener('popstate',e=>syncScreen(e.hasUAVisualTransition));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&current!==null&&!e.target.matches?.('input,select'))leave()});
 history.scrollRestoration='manual';
 // Sin esto, Safari en iPhone no muestra el estado :active al tocar.
 document.addEventListener('touchstart',()=>{},{passive:true});
