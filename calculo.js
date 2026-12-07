@@ -12,21 +12,23 @@ const ROUNDING={
   trunc:{label:'Al entero, hacia abajo',     offset:0,    fn:x=>Math.floor(x+1e-9)},
   none: {label:'Sin redondeo',               offset:0,    fn:x=>Math.round(x*1e9)/1e9}
 };
-const DEFAULTS={pass:11,max:20,rounding:'int'};
+// parts: cada examen se redondea al entero (.5 hacia arriba) antes de promediar.
+const DEFAULTS={pass:11,max:20,rounding:'int',parts:true};
+const partGrade=(g,rules)=>{const n=num(g);return n===null||!rules.parts?n:Math.floor(n+0.5+1e-9)};
 
-function course(m,rounding='int'){
+function course(m,rules=DEFAULTS){
   if(m.e===undefined){const g=num(m.g??'');return {g,raw:g}}
   let sum=0,done=0,pend=0;
-  for(const x of parse(m.e)){const p=num(x.p)||0,g=num(x.g);if(g===null)pend+=p;else{sum+=p*g/100;done+=p}}
+  for(const x of parse(m.e)){const p=num(x.p)||0,g=partGrade(x.g,rules);if(g===null)pend+=p;else{sum+=p*g/100;done+=p}}
   const total=done+pend;
-  return {raw:sum,sum,pend,total,g:pend===0&&total===100?ROUNDING[rounding].fn(sum):null};
+  return {raw:sum,sum,pend,total,g:pend===0&&total===100?ROUNDING[rules.rounding].fn(sum):null};
 }
-function totals(ms,rounding){let c=0,s=0;for(const m of ms){const g=course(m,rounding).g,cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g}}return {c,s}}
+function totals(ms,rules){let c=0,s=0;for(const m of ms){const g=course(m,rules).g,cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g}}return {c,s}}
 const avg=t=>t.c?(t.s/t.c).toFixed(2):'–';
 const isSummer=cy=>/verano/i.test(cy.n);
 // Los últimos n ciclos que ya tienen alguna nota; los veranos se cuentan solo si se pide.
-function lastCycles(cycles,n,rounding,summers=false){
-  return cycles.filter(cy=>(summers||!isSummer(cy))&&totals(cy.m,rounding).c>0).slice(-n);
+function lastCycles(cycles,n,rules,summers=false){
+  return cycles.filter(cy=>(summers||!isSummer(cy))&&totals(cy.m,rules).c>0).slice(-n);
 }
 
 // ---- validación ----
@@ -37,11 +39,12 @@ function check(ok,msg){if(!ok)throw new Error(msg)}
 
 function cleanSettings(s){
   check(isObj(s),'Los ajustes no tienen el formato esperado.');
-  const {pass,max,rounding}={...DEFAULTS,...s};
+  const {pass,max,rounding,parts}={...DEFAULTS,...s};
   check(typeof max==='number'&&isFinite(max)&&max>0&&max<=1000,'La nota máxima no es válida.');
   check(typeof pass==='number'&&isFinite(pass)&&pass>=0&&pass<=max,'La nota aprobatoria debe estar entre 0 y la máxima.');
   check(Object.hasOwn(ROUNDING,rounding),'El tipo de redondeo no es válido.');
-  return {pass,max,rounding};
+  check(typeof parts==='boolean','El redondeo de exámenes no es válido.');
+  return {pass,max,rounding,parts};
 }
 
 function cleanCourse(m,where){
@@ -115,4 +118,4 @@ function readRecord(text){
   return {cycles,skipped};
 }
 
-if(typeof module!=='undefined')module.exports={num,parse,pack,course,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};
+if(typeof module!=='undefined')module.exports={num,parse,pack,partGrade,course,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};

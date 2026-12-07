@@ -32,7 +32,7 @@ function stagger(target,name,items){
   target.classList.add(name);staggers.set(target,setTimeout(()=>target.classList.remove(name),950));
 }
 const allCourses=cycles=>cycles.flatMap(c=>c.m);
-const total=cycles=>totals(allCourses(cycles),settings.rounding);
+const total=cycles=>totals(allCourses(cycles),settings);
 const plural=(n,word)=>n+' '+word+(n===1?'':'s');
 let toastTimer=null;
 function toast(text){
@@ -153,7 +153,7 @@ function gradeStrip(m){
     node.hidden=!parts.some(x=>num(x.p)>0);
     parts.forEach((x,i)=>{
       const t=items[i];if(!t)return;
-      const p=num(x.p)||0,g=num(x.g),label=m.en?.[i]??'';
+      const p=num(x.p)||0,g=partGrade(x.g,settings),label=m.en?.[i]??'';
       t.part.hidden=!p;t.part.style.flex=p+' '+p+' 30px';
       t.part.classList.toggle('pending',g===null);
       t.weight.textContent=p+'%';t.name.textContent=label;
@@ -187,7 +187,7 @@ function courseView(cy,m,key){
   acts.append(remove('Borrar curso',()=>cy.m.splice(cy.m.indexOf(m),1)));
   body.append(acts);
   updaters.push(()=>{
-    const r=course(m,settings.rounding);
+    const r=course(m,settings);
     name.textContent=m.n||'Curso sin nombre';
     detail.textContent=plural(num(m.c)||0,'crédito')+(r.pend&&r.total===100?' · falta el '+r.pend+'%':'');
     val.textContent=r.g===null?'pendiente':m.e!==undefined&&/^dec/.test(settings.rounding)?r.g.toFixed(+settings.rounding.slice(3)):r.g;
@@ -201,20 +201,23 @@ function courseView(cy,m,key){
     goal.hidden=!(r.total===100&&r.pend);
     if(r.total!==100){info.textContent='Los pesos suman '+r.total+'%, deben sumar 100%.';info.className='result bad';return}
     info.className='result';
-    if(!r.pend){info.textContent='Promedio sin redondear: '+r.sum.toFixed(2);return}
-    const need=(target-ROUNDING[settings.rounding].offset-r.sum)*100/r.pend, n=Math.ceil(need*10-1e-9)/10;
-    info.textContent=need<=0?'Ya aseguraste un '+target+'.':n>settings.max?'Ya no alcanza para un '+target+'.':'Necesitas '+n.toFixed(1)+' en promedio en el '+r.pend+'% pendiente.';
+    if(!r.pend){info.textContent='Promedio antes de redondear: '+r.sum.toFixed(2);return}
+    const need=(target-ROUNDING[settings.rounding].offset-r.sum)*100/r.pend;
+    // Si falta un solo examen y se redondea, basta decir la nota entera.
+    const whole=settings.parts&&parse(m.e).filter(x=>num(x.g)===null&&num(x.p)>0).length===1;
+    const n=whole?Math.ceil(need-1e-9):Math.ceil(need*10-1e-9)/10;
+    info.textContent=need<=0?'Ya aseguraste un '+target+'.':n>settings.max?'Ya no alcanza para un '+target+'.':'Necesitas '+n.toFixed(whole?0:1)+' en promedio en el '+r.pend+'% pendiente.';
   });
   return d;
 }
 
 // ---- inicio: una portada por ciclo ----
 function chosen(){
-  if(view==='last')return lastCycles(data.cycles,3,settings.rounding,$('summers').checked);
+  if(view==='last')return lastCycles(data.cycles,3,settings,$('summers').checked);
   if(view==='pick')return data.cycles.filter(c=>picked.has(c));
   return data.cycles;
 }
-const pendingIn=cy=>cy.m.filter(m=>course(m,settings.rounding).g===null).length;
+const pendingIn=cy=>cy.m.filter(m=>course(m,settings).g===null).length;
 
 function cover(cy,i){
   const name=el('b'),value=el('strong'),detail=el('small');
@@ -225,7 +228,7 @@ function cover(cy,i){
     picked.has(cy)?picked.delete(cy):picked.add(cy);refresh();
   };
   updaters.push(()=>{
-    const t=totals(cy.m,settings.rounding),pending=pendingIn(cy),included=chosen().includes(cy);
+    const t=totals(cy.m,settings),pending=pendingIn(cy),included=chosen().includes(cy);
     name.textContent=cy.n||'Ciclo sin nombre';
     setNumber(value,avg(t));
     detail.textContent=plural(cy.m.length,'curso')+' · '+plural(t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
@@ -238,9 +241,9 @@ function cover(cy,i){
 }
 
 function header(){
-  const graded=data.cycles.filter(c=>totals(c.m,settings.rounding).c);
+  const graded=data.cycles.filter(c=>totals(c.m,settings).c);
   $('views').hidden=graded.length<2&&view==='all';
-  const list=chosen(),t=totals(allCourses(list),settings.rounding);
+  const list=chosen(),t=totals(allCourses(list),settings);
   $('what').textContent=view==='all'?'Promedio ponderado de la carrera':view==='pick'?'Promedio de los ciclos elegidos':list.map(c=>c.n||'Ciclo sin nombre').join(' · ')||'Aún no hay ciclos que contar';
   setNumber($('ppa'),avg(t));$('ppa').classList.toggle('empty',!t.c);
   document.querySelector('.seg').style.setProperty('--at',['all','last','pick'].indexOf(view));
@@ -281,7 +284,7 @@ function cycleScreen(){
   inner.append(el('div',{className:'sheet'},edit.d));
   screen.append(nav,top,inner);
   updaters.push(()=>{
-    const t=totals(cy.m,settings.rounding),pending=pendingIn(cy);
+    const t=totals(cy.m,settings),pending=pendingIn(cy);
     title.textContent=cy.n||'Ciclo sin nombre';
     setNumber(value,avg(t));value.classList.toggle('empty',!t.c);
     meta.textContent=plural(t.c,'crédito')+' con nota'+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado al cierre: '+avg(total(data.cycles.slice(0,i+1)));
@@ -368,11 +371,12 @@ function render(){
 // ---- ajustes ----
 function showSettings(){
   $('s-pass').value=settings.pass;$('s-max').value=settings.max;$('s-round').value=settings.rounding;
+  $('s-parts').checked=settings.parts;
   $('s-msg').textContent='';
 }
 function changeSettings(){
   try{
-    settings=cleanSettings({pass:num($('s-pass').value),max:num($('s-max').value),rounding:$('s-round').value});
+    settings=cleanSettings({pass:num($('s-pass').value),max:num($('s-max').value),rounding:$('s-round').value,parts:$('s-parts').checked});
     $('s-msg').textContent='';save();render();
   }catch(e){
     // Se conserva lo anterior; los campos quedan como están para poder corregirlos.
@@ -417,7 +421,7 @@ async function importData(file){
   }catch(e){backupMessage('No se importó. '+e.message,true);warn('No se importó. '+e.message);return}
   warn('');
   const nextSettings=next.settings??settings;
-  const t=totals(allCourses(next.cycles),nextSettings.rounding);
+  const t=totals(allCourses(next.cycles),nextSettings);
   const question='El archivo tiene '+describe(next.cycles)+' (PPA '+avg(t)+', '+t.c+' créditos).\n\n'+
     (data.cycles.length?'Reemplazará tus datos actuales ('+describe(data.cycles)+'). ¿Continuar?':'¿Cargarlo?');
   if(!confirm(question)){backupMessage('Importación cancelada. No cambió nada.');return}
@@ -432,7 +436,7 @@ function checkRecord(){
   pasted=r.cycles.length?r:null;
   $('r-load').disabled=!pasted;
   if(!pasted){msg.textContent=text.trim()?'No reconozco cursos en ese texto. Copia las filas completas del récord, desde el ciclo hasta la nota.':'';return}
-  const all=allCourses(r.cycles),t=totals(all,settings.rounding),pending=all.filter(m=>m.e!==undefined).length;
+  const all=allCourses(r.cycles),t=totals(all,settings),pending=all.filter(m=>m.e!==undefined).length;
   msg.textContent=[
     'Encontré '+describe(r.cycles)+': PPA '+avg(t)+' en '+plural(t.c,'crédito')+'.',
     pending?'Los cursos sin nota ('+pending+') entran con 4 evaluaciones de 25%. Cámbialas por las reales.':'',
@@ -457,7 +461,7 @@ $('mt').oninput=$('mc').oninput=refresh;
 // Anima solo lo que la persona abre, no lo que se vuelve a dibujar.
 document.addEventListener('click',e=>e.target.closest('summary')?.parentElement.classList.add('anim'));
 $('addc').onclick=$('first').onclick=addCycle;
-$('s-pass').onchange=$('s-max').onchange=$('s-round').onchange=changeSettings;
+$('s-pass').onchange=$('s-max').onchange=$('s-round').onchange=$('s-parts').onchange=changeSettings;
 $('export').onclick=exportData;
 $('import').onclick=$('first-import').onclick=()=>$('file').click();
 $('paste').onclick=$('first-record').onclick=openRecord;
@@ -469,7 +473,7 @@ $('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(f)impor
 addEventListener('storage',e=>{if(e.key===KEY){load();picked.clear();showSettings();render();syncScreen()}});
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{
   view=b.dataset.view;
-  if(view==='pick'&&!picked.size)for(const c of lastCycles(data.cycles,3,settings.rounding,true))picked.add(c);
+  if(view==='pick'&&!picked.size)for(const c of lastCycles(data.cycles,3,settings,true))picked.add(c);
   refresh();
 };
 $('summers').onchange=refresh;

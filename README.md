@@ -12,6 +12,7 @@ instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
 4. Arriba puedes promediar toda la carrera, los últimos 3 ciclos o los que elijas.
    Un ciclo cuenta como verano si su nombre contiene "verano".
 5. En **Ajustes** puedes cambiar la nota aprobatoria, la máxima y el redondeo.
+   Cada examen se redondea al entero (12.6 cuenta como 13); se puede desactivar.
 6. En **Respaldo** exporta una copia de tus notas de vez en cuando.
 7. Si estudias en la Ulima, **Pegar mi récord** carga todos tus ciclos: copia la
    tabla del récord académico en el portal y pégala. Reemplaza lo que tengas.
@@ -28,7 +29,7 @@ instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
   {"n":"Curso con nota final","c":3,"g":15},
   {"n":"Curso por evaluaciones","c":4,"e":"40:14 60:","en":["Parcial","Final"]}
 ]}],
-"settings":{"pass":11,"max":20,"rounding":"int"}}
+"settings":{"pass":11,"max":20,"rounding":"int","parts":true}}
 ```
 
 `e` es `peso:nota` por evaluación (peso en %, nota vacía = pendiente). `en` y
