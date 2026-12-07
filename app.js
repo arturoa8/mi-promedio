@@ -8,6 +8,13 @@ function button(text,onclick,className=''){return el('button',{type:'button',tex
 function warn(text){$('aviso').textContent=text}
 const allCourses=cycles=>cycles.flatMap(c=>c.m);
 const total=cycles=>totals(allCourses(cycles),settings.rounding);
+const plural=(n,word)=>n+' '+word+(n===1?'':'s');
+let toastTimer=null;
+function toast(text){
+  const t=$('st');if(text)t.textContent=text;
+  t.classList.toggle('show',!!text);clearTimeout(toastTimer);
+  if(text)toastTimer=setTimeout(()=>t.classList.remove('show'),1600);
+}
 
 // ---- guardado ----
 function load(){
@@ -25,10 +32,10 @@ function load(){
 function save(){
   try{
     localStorage.setItem(KEY,JSON.stringify({cycles:data.cycles,settings}));
-    $('st').textContent='Guardado en este dispositivo';warn('');
+    toast('Guardado');warn('');
     if(matchMedia('(display-mode: standalone)').matches)navigator.storage?.persist?.();
     return true;
-  }catch(e){$('st').textContent='';warn('No se pudo guardar. Exporta un respaldo para no perder tus cambios.');return false}
+  }catch(e){toast('');warn('No se pudo guardar. Exporta un respaldo para no perder tus cambios.');return false}
 }
 
 // ---- cursos y ciclos ----
@@ -41,19 +48,19 @@ function field(label,value,oninput,mode){
 }
 function digitsOnly(i){const c=i.value.replace(/[^\d.,]/g,'');if(c!==i.value)i.value=c}
 function remove(text,fn){
-  const b=button(text);let armed=false;
+  const b=button(text,null,'quiet end');let armed=false;
   b.onclick=()=>{
-    if(!armed){armed=true;b.textContent='¿Seguro? Toca otra vez';b.classList.add('bad');setTimeout(()=>{armed=false;b.textContent=text;b.classList.remove('bad')},3000);return}
+    if(!armed){armed=true;b.textContent='¿Seguro? Toca otra vez';b.classList.add('armed');setTimeout(()=>{armed=false;b.textContent=text;b.classList.remove('armed')},3000);return}
     fn();save();render();
   };
   return b;
 }
-function fold(key,title,val){
-  const d=el('details',{open:open.has(key)});
+function fold(key,className){
+  const d=el('details',{open:open.has(key),className});
   d.ontoggle=()=>d.open?open.add(key):open.delete(key);
-  const body=el('div',{className:'body'});
-  d.append(el('summary',{},title,val),body);
-  return [d,body];
+  const name=el('b'),detail=el('small'),val=el('span',{className:'val'}),body=el('div',{className:'body'});
+  d.append(el('summary',{},el('span',{className:'label'},name,detail),val),body);
+  return {d,body,name,detail,val};
 }
 
 function evaluations(body,m){
@@ -67,7 +74,7 @@ function evaluations(body,m){
       f.oninput=()=>{if(mode)digitsOnly(f);x[key]=f.value;set();save();refresh()};
       return f;
     };
-    const del=button('×',()=>{ev.splice(i,1);set();save();render()});
+    const del=button('×',()=>{ev.splice(i,1);set();save();render()},'quiet');
     del.ariaLabel='Quitar evaluación '+(i+1);
     body.append(el('div',{className:'row'},input('n','Nombre','Ej. Parcial'),input('p','Peso','0','decimal'),input('g','Nota','–','decimal'),del));
   });
@@ -76,8 +83,8 @@ function evaluations(body,m){
 }
 
 function courseView(cy,m,key){
-  const name=el('span'),grade=el('b'),[d,body]=fold(key,name,grade),info=el('p'),over=el('p',{className:'bad'});
-  body.append(el('div',{className:'two'},field('Curso',m.n,v=>m.n=v),field('Créditos',m.c,v=>m.c=num(v)??0,'decimal')));
+  const {d,body,name,detail,val}=fold(key,'course'),info=el('p'),over=el('p',{className:'bad'}),goal=el('label',{className:'goal'});
+  body.append(el('div',{className:'two name'},field('Curso',m.n,v=>m.n=v),field('Créditos',m.c,v=>m.c=num(v)??0,'decimal')));
   let target=settings.pass;
   const acts=el('div',{className:'acts'});
   if(m.e===undefined){
@@ -86,7 +93,8 @@ function courseView(cy,m,key){
     const add=evaluations(body,m);
     const t=el('input',{value:target,inputMode:'decimal'});
     t.oninput=()=>{digitsOnly(t);target=num(t.value)??settings.pass;refresh()};
-    body.append(info,over,el('div',{className:'two'},el('label',{},'Nota que quiero en el curso',t)));
+    goal.append('Nota que quiero en el curso',t);
+    body.append(goal,info,over);
     acts.append(add);
   }
   acts.append(remove('Borrar curso',()=>cy.m.splice(cy.m.indexOf(m),1)));
@@ -94,15 +102,17 @@ function courseView(cy,m,key){
   updaters.push(()=>{
     const r=course(m,settings.rounding);
     name.textContent=m.n||'Curso sin nombre';
-    grade.textContent=r.g===null?'pendiente':m.e!==undefined&&/^dec/.test(settings.rounding)?r.g.toFixed(+settings.rounding.slice(3)):r.g;
-    grade.className=r.g!==null&&r.g<settings.pass?'bad':'';
+    detail.textContent=plural(num(m.c)||0,'crédito')+(r.pend&&r.total===100?' · falta el '+r.pend+'%':'');
+    val.textContent=r.g===null?'pendiente':m.e!==undefined&&/^dec/.test(settings.rounding)?r.g.toFixed(+settings.rounding.slice(3)):r.g;
+    val.className='val'+(r.g===null?' pend':r.g<settings.pass?' bad':'');
     const grades=m.e===undefined?[m.g??'']:parse(m.e).map(x=>x.g);
     const high=grades.some(g=>num(g)>settings.max);
     over.textContent=high?'Hay una nota mayor que la máxima ('+settings.max+'). Revísala.':'';
     over.hidden=!high;
     if(m.e===undefined)return;
-    if(r.total!==100){info.textContent='Los pesos suman '+r.total+'%, deben sumar 100%.';info.className='bad';return}
-    info.className='';
+    goal.hidden=!(r.total===100&&r.pend);
+    if(r.total!==100){info.textContent='Los pesos suman '+r.total+'%, deben sumar 100%.';info.className='result bad';return}
+    info.className='result';
     if(!r.pend){info.textContent='Promedio sin redondear: '+r.sum.toFixed(2);return}
     const need=(target-ROUNDING[settings.rounding].offset-r.sum)*100/r.pend, n=Math.ceil(need*10-1e-9)/10;
     info.textContent=need<=0?'Ya aseguraste un '+target+'.':n>settings.max?'Ya no alcanza para un '+target+'.':'Necesitas '+n.toFixed(1)+' en promedio en el '+r.pend+'% pendiente.';
@@ -111,16 +121,18 @@ function courseView(cy,m,key){
 }
 
 function cycleView(cy,i){
-  const title=el('span'),val=el('b'),[d,body]=fold('c'+i,title,val),acc=el('div',{className:'mut gap'});
+  const {d,body,name,detail,val}=fold('c'+i,'cycle'),acc=el('p',{className:'mut'});
   body.append(el('div',{className:'two'},field('Nombre del ciclo',cy.n,v=>cy.n=v)),acc);
   if(!cy.m.length)body.append(el('p',{className:'mut',textContent:'Agrega los cursos de este ciclo con “+ Curso”.'}));
   cy.m.forEach((m,j)=>body.append(courseView(cy,m,'c'+i+'m'+j)));
   const add=button('+ Curso',()=>{cy.m.push({n:'',c:3,e:'25: 25: 25: 25:'});open.add('c'+i+'m'+(cy.m.length-1));save();render()});
   body.append(el('div',{className:'acts'},add,remove('Borrar ciclo',()=>{data.cycles.splice(i,1);open.clear()})));
   updaters.push(()=>{
-    title.textContent=cy.n||'Ciclo sin nombre';
-    val.textContent=avg(totals(cy.m,settings.rounding));
-    acc.textContent=totals(cy.m,settings.rounding).c+' créditos con nota · PPA al cierre: '+avg(total(data.cycles.slice(0,i+1)));
+    const t=totals(cy.m,settings.rounding),pending=cy.m.filter(m=>course(m,settings.rounding).g===null).length;
+    name.textContent=cy.n||'Ciclo sin nombre';
+    detail.textContent=plural(cy.m.length,'curso')+' · '+plural(t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
+    val.textContent=avg(t);
+    acc.textContent='PPA al cierre de este ciclo: '+avg(total(data.cycles.slice(0,i+1)));
   });
   return d;
 }
@@ -128,6 +140,26 @@ function cycleView(cy,i){
 function addCycle(){
   data.cycles.push({n:data.cycles.length?'Nuevo ciclo':'1er ciclo',m:[]});
   open.add('c'+(data.cycles.length-1));save();render();
+}
+
+// Barras del promedio de los últimos ciclos; la línea marca la nota aprobatoria.
+function trend(){
+  const items=data.cycles.map(c=>({n:c.n||'Ciclo sin nombre',t:totals(c.m,settings.rounding)})).filter(x=>x.t.c).slice(-12);
+  $('trend').hidden=items.length<2;
+  if(items.length<2)return;
+  const bars=$('bars');bars.textContent='';
+  const pick=(b,x)=>{for(const o of bars.children)o.classList.toggle('on',o===b);$('cap').textContent=x.n+' · '+avg(x.t)};
+  for(const x of items){
+    const fill=el('i');fill.style.height=Math.min(100,x.t.s/x.t.c/settings.max*100)+'%';
+    const b=el('button',{type:'button',className:'bar',ariaLabel:x.n+': '+avg(x.t)},fill);
+    b.onclick=b.onfocus=b.onpointerenter=()=>pick(b,x);
+    bars.append(b);
+  }
+  const last=()=>pick(bars.lastChild,items.at(-1));
+  bars.onpointerleave=e=>{if(e.pointerType==='mouse')last()};
+  last();
+  $('passline').style.bottom=settings.pass/settings.max*100+'%';
+  $('passlabel').textContent=settings.pass;
 }
 
 function render(){
@@ -138,7 +170,8 @@ function render(){
   $('guia').hidden=!empty;$('meta').hidden=empty;$('addc').hidden=empty;
   updaters.push(()=>{
     const t=total(data.cycles);
-    $('ppa').textContent=avg(t);$('sub').textContent=t.c+' créditos con nota';
+    $('ppa').textContent=avg(t);$('ppa').classList.toggle('empty',!t.c);$('sub').textContent=plural(t.c,'crédito')+' con nota';
+    trend();
     const goal=num($('mt').value),n=num($('mc').value),r=$('mr');
     if(goal===null||!n){r.textContent='Completa ambos campos.';return}
     const need=(goal*(t.c+n)-t.s)/n;
@@ -181,7 +214,6 @@ async function exportData(){
   backupMessage('Respaldo descargado: '+name);
 }
 
-const plural=(n,word)=>n+' '+word+(n===1?'':'s');
 const describe=cycles=>plural(cycles.length,'ciclo')+' y '+plural(allCourses(cycles).length,'curso');
 
 async function importData(file){
@@ -191,7 +223,8 @@ async function importData(file){
     let parsed;
     try{parsed=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}catch(e){throw new Error('El archivo no es un JSON válido.')}
     next=cleanData(parsed);
-  }catch(e){backupMessage('No se importó. '+e.message,true);alert('No se importó. '+e.message);return}
+  }catch(e){backupMessage('No se importó. '+e.message,true);warn('No se importó. '+e.message);scrollTo({top:0,behavior:'smooth'});return}
+  warn('');
   const nextSettings=next.settings??settings;
   const t=totals(allCourses(next.cycles),nextSettings.rounding);
   const question='El archivo tiene '+describe(next.cycles)+' (PPA '+avg(t)+', '+t.c+' créditos).\n\n'+
@@ -205,6 +238,8 @@ async function importData(file){
 // ---- inicio ----
 for(const [value,r] of Object.entries(ROUNDING))$('s-round').append(el('option',{value,textContent:r.label}));
 $('mt').oninput=$('mc').oninput=refresh;
+// Anima solo lo que la persona abre, no lo que se vuelve a dibujar.
+document.querySelector('main').addEventListener('click',e=>e.target.closest('summary')?.parentElement.classList.add('anim'));
 $('addc').onclick=$('first').onclick=addCycle;
 $('s-pass').onchange=$('s-max').onchange=$('s-round').onchange=changeSettings;
 $('export').onclick=exportData;
