@@ -13,6 +13,8 @@ instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
    Un ciclo cuenta como verano si su nombre contiene "verano".
 5. En **Ajustes** puedes cambiar la nota aprobatoria, la máxima y el redondeo.
 6. En **Respaldo** exporta una copia de tus notas de vez en cuando.
+7. Si estudias en la Ulima, **Pegar mi récord** carga todos tus ciclos: copia la
+   tabla del récord académico en el portal y pégala. Reemplaza lo que tengas.
 
 ## Instalar
 

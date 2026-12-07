@@ -399,6 +399,12 @@ async function exportData(){
   backupMessage('Respaldo descargado: '+name);
 }
 
+function replaceData(cycles,nextSettings){
+  data={cycles};settings=nextSettings;open.clear();picked.clear();view='all';
+  const saved=save();showSettings();render();
+  return saved;
+}
+
 const describe=cycles=>plural(cycles.length,'ciclo')+' y '+plural(allCourses(cycles).length,'curso');
 
 async function importData(file){
@@ -415,9 +421,34 @@ async function importData(file){
   const question='El archivo tiene '+describe(next.cycles)+' (PPA '+avg(t)+', '+t.c+' créditos).\n\n'+
     (data.cycles.length?'Reemplazará tus datos actuales ('+describe(data.cycles)+'). ¿Continuar?':'¿Cargarlo?');
   if(!confirm(question)){backupMessage('Importación cancelada. No cambió nada.');return}
-  data={cycles:next.cycles};settings=nextSettings;open.clear();picked.clear();view='all';
-  const saved=save();showSettings();render();
+  const saved=replaceData(next.cycles,nextSettings);
   backupMessage(saved?'Respaldo importado.':'Se cargó el respaldo, pero no se pudo guardar.',!saved);
+}
+
+// ---- récord pegado ----
+let pasted=null;
+function checkRecord(){
+  const text=$('r-text').value,r=readRecord(text),msg=$('r-msg');
+  pasted=r.cycles.length?r:null;
+  $('r-load').disabled=!pasted;
+  if(!pasted){msg.textContent=text.trim()?'No reconozco cursos en ese texto. Copia las filas completas del récord, desde el ciclo hasta la nota.':'';return}
+  const all=allCourses(r.cycles),t=totals(all,settings.rounding),pending=all.filter(m=>m.e!==undefined).length;
+  msg.textContent=[
+    'Encontré '+describe(r.cycles)+': PPA '+avg(t)+' en '+plural(t.c,'crédito')+'.',
+    pending?'Los cursos sin nota ('+pending+') entran con 4 evaluaciones de 25%. Cámbialas por las reales.':'',
+    r.cycles[0].n==='Sin ciclo'?'Hay cursos sin ciclo: copia desde la primera fila.':'',
+    r.skipped.length?'No se cargan por no tener nota numérica: '+r.skipped.join(', ')+'.':''
+  ].filter(Boolean).join('\n');
+}
+function openRecord(){$('r-text').value='';checkRecord();$('record').showModal()}
+function loadRecord(){
+  if(!pasted)return;
+  if(data.cycles.length&&!confirm('Se reemplazarán tus datos actuales ('+describe(data.cycles)+'), incluidas las subnotas. Si quieres conservarlos, cancela y exporta antes un respaldo. ¿Continuar?'))return;
+  let clean;
+  try{clean=cleanData({cycles:pasted.cycles})}catch(e){$('r-msg').textContent=e.message;return}
+  $('record').close();
+  replaceData(clean.cycles,settings);
+  scrollTo(0,0);
 }
 
 // ---- inicio ----
@@ -429,6 +460,10 @@ $('addc').onclick=$('first').onclick=addCycle;
 $('s-pass').onchange=$('s-max').onchange=$('s-round').onchange=changeSettings;
 $('export').onclick=exportData;
 $('import').onclick=$('first-import').onclick=()=>$('file').click();
+$('paste').onclick=$('first-record').onclick=openRecord;
+$('r-text').oninput=checkRecord;
+$('r-load').onclick=loadRecord;
+$('r-cancel').onclick=()=>$('record').close();
 $('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(f)importData(f)};
 // Si la app está abierta en dos pestañas, evita que una pise a la otra.
 addEventListener('storage',e=>{if(e.key===KEY){load();picked.clear();showSettings();render();syncScreen()}});

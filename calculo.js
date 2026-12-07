@@ -86,4 +86,33 @@ function cleanData(d){
   return out;
 }
 
-if(typeof module!=='undefined')module.exports={num,parse,pack,course,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,ROUNDING,DEFAULTS};
+// ---- récord académico pegado desde el portal (formato Ulima) ----
+// Columnas: ciclo, código, asignatura, vigencia, facultad, vez, créditos, nota…
+// El ciclo solo viene en su primer curso. Se aceptan tabulaciones, espacios o saltos
+// de línea entre columnas, porque cada navegador copia la tabla a su manera.
+const ROW=/(?:(?<!\d)(20\d\d-\d)\s+)?(?<![\d.\/-])\d{3,6}\s+(?!\d{3})([^\t\r\n]+?)\s+\d{3,6}\s+\d{6}\s+(\d{1,2})\s+(\d{1,2}[.,]\d)(?!\d)(?=(?:\s+(\S+))?)/g;
+// "LENG.COMUNICACION II" → "Leng. comunicacion II"
+function tidy(name){
+  const s=name.trim().toLowerCase().replace(/\.(?=\p{L})/gu,'. ').replace(/\s+/g,' ')
+    .replace(/ (i{1,3}|iv|vi{0,3}|ix)$/,x=>x.toUpperCase());
+  return s.charAt(0).toUpperCase()+s.slice(1);
+}
+// Devuelve los ciclos encontrados y los cursos que no traen una nota numérica ni están en curso.
+function readRecord(text){
+  const byPeriod=new Map(),skipped=[];let period='';
+  for(const [,cycle,name,times,credits,next=''] of String(text).matchAll(ROW)){
+    period=cycle??period;
+    const m={n:(tidy(name)+(+times>1?' ('+times+'.ª vez)':'')).slice(0,200),c:num(credits)};
+    // Tras los créditos va la nota; si está vacía, lo que sigue es la sección (3 o más cifras).
+    if(/^\d{1,2}([.,]\d{1,2})?$/.test(next))m.g=num(next);
+    else if(/^\p{L}{1,5}$/u.test(next)){skipped.push(m.n+' ('+next+')');continue}
+    else m.e='25: 25: 25: 25:';
+    if(!byPeriod.has(period))byPeriod.set(period,[]);
+    byPeriod.get(period).push(m);
+  }
+  const cycles=[...byPeriod].sort(([a],[b])=>a.localeCompare(b))
+    .map(([p,m])=>({n:!p?'Sin ciclo':p.endsWith('-0')?'Verano '+p:p,m}));
+  return {cycles,skipped};
+}
+
+if(typeof module!=='undefined')module.exports={num,parse,pack,course,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};

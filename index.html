@@ -43,6 +43,7 @@
   </ol>
   <div class="acts">
     <button type="button" class="primary island" id="first"><span>Crear mi primer ciclo</span><span class="chip"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 11.5l7-7M5.5 4.5h6v6"/></svg></span></button>
+    <button type="button" class="link" id="first-record">Pegar mi récord de la Ulima</button>
     <button type="button" class="link" id="first-import">Importar un respaldo</button>
   </div>
   <p class="mut"><b>Para instalarla:</b> en iPhone (Safari), Compartir → Agregar a inicio. En Android (Chrome), menú ⋮ → Instalar aplicación. En iPhone la app instalada guarda sus datos aparte de Safari: instálala antes de escribir tus notas.</p>
@@ -68,7 +69,7 @@
 
   <details><summary><span>Respaldo</span></summary><div class="body">
     <p class="mut">Guarda una copia de vez en cuando: si borras los datos del navegador o cambias de celular, es la única forma de recuperar tus notas.</p>
-    <div class="acts"><button type="button" id="export">Exportar notas</button><button type="button" id="import">Importar notas</button></div>
+    <div class="acts"><button type="button" id="export">Exportar notas</button><button type="button" id="import">Importar notas</button><button type="button" id="paste">Pegar mi récord</button></div>
     <p class="mut" id="b-msg" role="status"></p>
   </div></details>
 </div>
@@ -77,6 +78,13 @@
 <input type="file" id="file" accept=".json,application/json" hidden>
 <noscript><p>Esta calculadora necesita JavaScript.</p></noscript>
 </main>
+<dialog id="record" aria-labelledby="r-title">
+  <h2 id="r-title" tabindex="-1" autofocus>Pegar mi récord</h2>
+  <p class="mut">En el portal de la Ulima abre tu récord académico, selecciona la tabla, cópiala y pégala aquí. No sale de tu dispositivo.</p>
+  <textarea id="r-text" aria-label="Texto del récord" placeholder="Pega aquí la tabla" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+  <p class="mut" id="r-msg" role="status"></p>
+  <div class="acts"><button type="button" class="primary" id="r-load" disabled>Cargar</button><button type="button" class="quiet" id="r-cancel">Cancelar</button></div>
+</dialog>
 <section class="screen" id="screen" aria-label="Detalle del ciclo" hidden></section>
 <div id="aviso" role="alert" title="Toca para cerrar"></div>
 <div id="st" role="status"></div>
