@@ -102,11 +102,70 @@ function evaluations(body,m){
   return button('+ Evaluación',()=>{ev.push({p:'0',g:'',n:''});set();save();render()});
 }
 
+// ---- notas dentro de las barras ----
+// Resorte sin rebote: si el destino cambia a medio camino, sigue desde donde va.
+const moving=new Set();let frame=0,last=0;
+// Lo que cada barra está mostrando, para no repetir la animación al redibujar.
+let shown=new WeakMap();
+function spring(s,target,delay=0){
+  s.target=target;s.wait=delay/1000;
+  if(calm.matches||(s.x===target&&!s.v)){s.x=target;s.v=0;moving.delete(s);s.draw();return}
+  s.draw();moving.add(s);
+  if(!frame){last=performance.now();frame=requestAnimationFrame(tick)}
+}
+function tick(now){
+  const dt=Math.max(0,(now-last)/1000),w=2*Math.PI/.45;last=Math.max(last,now);
+  for(const s of moving){
+    let step=dt;
+    if(s.wait>0){s.wait-=dt;if(s.wait>0)continue;step=-s.wait}
+    const d=s.x-s.target,c=s.v+w*d,e=Math.exp(-w*step);
+    s.x=s.target+(d+c*step)*e;s.v=(s.v-w*c*step)*e;
+    if(Math.abs(s.x-s.target)<.03&&Math.abs(s.v)<.2){s.x=s.target;s.v=0;moving.delete(s)}
+    s.draw();
+  }
+  frame=moving.size?requestAnimationFrame(tick):0;
+}
+// El ancho de cada barra es su peso; el relleno y el número, la nota.
+function gradeStrip(m){
+  const node=el('span',{className:'strip'});node.setAttribute('role','img');
+  const before=shown.get(m)??[];
+  const items=parse(m.e).map((_,i)=>{
+    // El número va dos veces: oscuro sobre el fondo y blanco recortado con el relleno.
+    const under=el('b'),over=el('b'),fill=el('span',{className:'fill'},over);
+    const weight=el('small'),name=el('small',{className:'pname'});
+    const part=el('span',{className:'part'},el('span',{className:'track'},under,fill),weight,name);
+    node.append(part);
+    const s={x:before[i]?.x??0,v:0,target:0,empty:true,text:'–',digits:0,fresh:!before[i]};
+    s.draw=()=>{
+      fill.style.clipPath='inset('+(100-Math.max(0,Math.min(100,s.x/settings.max*100)))+'% 0 0 0)';
+      under.textContent=over.textContent=s.empty?'–':s.x===s.target?s.text:s.x.toFixed(s.digits);
+    };
+    return {s,part,fill,weight,name};
+  });
+  shown.set(m,items.map(t=>t.s));
+  function update(){
+    const parts=parse(m.e),spoken=[];
+    node.hidden=!parts.some(x=>num(x.p)>0);
+    parts.forEach((x,i)=>{
+      const t=items[i];if(!t)return;
+      const p=num(x.p)||0,g=num(x.g),label=m.en?.[i]??'';
+      t.part.hidden=!p;t.part.style.flex=p+' '+p+' 30px';
+      t.part.classList.toggle('pending',g===null);
+      t.weight.textContent=p+'%';t.name.textContent=label;
+      t.fill.classList.toggle('low',g!==null&&g<settings.pass);
+      t.s.empty=g===null;t.s.text=String(g??'–');t.s.digits=(String(g??'').split('.')[1]??'').length;
+      spring(t.s,g??0,t.s.fresh?170+i*55:0);t.s.fresh=false;
+      if(p)spoken.push((label||'Evaluación '+(i+1))+', '+p+'%: '+(g??'pendiente'));
+    });
+    node.setAttribute('aria-label',spoken.join('; '));
+  }
+  return {node,update};
+}
+
 function courseView(cy,m,key){
   const {d,body,name,detail,val}=fold(key,'course'),info=el('p'),over=el('p',{className:'bad'}),goal=el('label',{className:'goal'});
-  // Barra de pesos: el ancho es cuánto vale cada evaluación y el relleno, la nota.
-  const bar=el('span',{className:'strip',ariaHidden:'true'});
-  if(m.e!==undefined){for(const _ of parse(m.e))bar.append(el('span',{},el('i')));d.firstChild.append(bar)}
+  const strip=m.e===undefined?null:gradeStrip(m);
+  if(strip)d.firstChild.append(strip.node);
   body.append(el('div',{className:'two name'},field('Curso',m.n,v=>m.n=v),field('Créditos',m.c,v=>m.c=num(v)??0,'decimal')));
   let target=settings.pass;
   const acts=el('div',{className:'acts'});
@@ -133,15 +192,7 @@ function courseView(cy,m,key){
     over.textContent=high?'Hay una nota mayor que la máxima ('+settings.max+'). Revísala.':'';
     over.hidden=!high;
     if(m.e===undefined)return;
-    const parts=parse(m.e);
-    bar.hidden=!parts.some(x=>num(x.p)>0);
-    parts.forEach((x,i)=>{
-      const seg=bar.children[i];if(!seg)return;
-      const p=num(x.p)||0,g=num(x.g);
-      seg.style.flex=p+' '+p+' 0';seg.hidden=!p;
-      seg.firstChild.style.transform='scaleY('+Math.min(1,(g??0)/settings.max)+')';
-      seg.firstChild.className=g!==null&&g<settings.pass?'low':'';
-    });
+    strip.update();
     goal.hidden=!(r.total===100&&r.pend);
     if(r.total!==100){info.textContent='Los pesos suman '+r.total+'%, deben sumar 100%.';info.className='result bad';return}
     info.className='result';
@@ -243,7 +294,7 @@ const tileOf=i=>$('grid').querySelector('[data-i="'+i+'"]');
 
 function showCycle(i,tile){
   const screen=$('screen');
-  anim?.cancel();current=i;screen.hidden=false;
+  anim?.cancel();current=i;screen.hidden=false;shown=new WeakMap();
   $('home').inert=true;document.documentElement.classList.add('locked');
   render();screen.scrollTop=0;
   if(tile&&!calm.matches)stagger(screen,'enter',screen.querySelector('.inner').children);
@@ -365,6 +416,8 @@ $('aviso').onclick=()=>warn('');
 addEventListener('popstate',syncScreen);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&current!==null&&!e.target.matches?.('input,select'))history.back()});
 history.scrollRestoration='manual';
+// Sin esto, Safari en iPhone no muestra el estado :active al tocar.
+document.addEventListener('touchstart',()=>{},{passive:true});
 
 load();showSettings();render();
 stagger(document.body,'intro',[document.querySelector('.hero'),...$('grid').children]);
