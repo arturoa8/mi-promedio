@@ -151,7 +151,6 @@ function gradeStrip(m){
       const p=num(x.p)||0,g=num(x.g),label=m.en?.[i]??'';
       t.part.hidden=!p;t.part.style.flex=p+' '+p+' 30px';
       t.part.classList.toggle('pending',g===null);
-      t.part.classList.toggle('short',g!==null&&g<settings.max/2);
       t.weight.textContent=p+'%';t.name.textContent=label;
       t.fill.classList.toggle('low',g!==null&&g<settings.pass);
       t.s.empty=g===null;t.s.text=String(g??'–');t.s.digits=(String(g??'').split('.')[1]??'').length;
@@ -185,8 +184,8 @@ function courseView(cy,m,key){
   updaters.push(()=>{
     const r=course(m,settings.rounding);
     name.textContent=m.n||'Curso sin nombre';
-    detail.textContent=plural(num(m.c)||0,'crédito');
-    val.textContent=r.g===null?(r.pend&&r.total===100?'falta '+r.pend+'%':'pendiente'):m.e!==undefined&&/^dec/.test(settings.rounding)?r.g.toFixed(+settings.rounding.slice(3)):r.g;
+    detail.textContent=plural(num(m.c)||0,'crédito')+(r.pend&&r.total===100?' · falta el '+r.pend+'%':'');
+    val.textContent=r.g===null?'pendiente':m.e!==undefined&&/^dec/.test(settings.rounding)?r.g.toFixed(+settings.rounding.slice(3)):r.g;
     val.className='val'+(r.g===null?' pend':r.g<settings.pass?' bad':'');
     const grades=m.e===undefined?[m.g??'']:parse(m.e).map(x=>x.g);
     const high=grades.some(g=>num(g)>settings.max);
@@ -224,7 +223,7 @@ function cover(cy,i){
     const t=totals(cy.m,settings.rounding),pending=pendingIn(cy),included=chosen().includes(cy);
     name.textContent=cy.n||'Ciclo sin nombre';
     setNumber(value,avg(t));
-    detail.textContent=(plural(cy.m.length,'curso')+' · '+plural(t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'')).replace(/(\d) /g,'$1\u00a0');
+    detail.textContent=plural(cy.m.length,'curso')+' · '+plural(t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
     b.classList.toggle('now',i===data.cycles.length-1);
     b.classList.toggle('summer',isSummer(cy));
     b.classList.toggle('off',view!=='all'&&!included);
@@ -260,8 +259,9 @@ function cycleScreen(){
   screen.textContent='';screen.style.setProperty('--h',hue(i));
   const title=el('h2'),value=el('p',{className:'big'}),meta=el('p',{className:'meta'});
   const back=button('',()=>history.back(),'back');
-  back.ariaLabel='Volver a mi carrera';back.append(icon('back'));
-  const top=el('header',{className:'top'},el('div',{className:'panel'},back,el('div',{className:'titles'},title,meta),value));
+  back.append(icon('back'),'Mi carrera');
+  const nav=el('nav',{className:'island-nav'},back);
+  const top=el('header',{className:'top'},el('div',{className:'panel'},title,value,meta));
   const inner=el('div',{className:'inner'});
   if(!cy.m.length)inner.append(el('p',{className:'mut',textContent:'Agrega los cursos de este ciclo con “Agregar curso”.'}));
   cy.m.forEach((m,j)=>inner.append(courseView(cy,m,'c'+i+'m'+j)));
@@ -274,12 +274,12 @@ function cycleScreen(){
     field('Nombre del ciclo',cy.n,v=>cy.n=v),
     el('div',{className:'acts'},remove('Borrar ciclo',()=>{data.cycles.splice(i,1);picked.delete(cy);open.clear();current=null;history.back()})));
   inner.append(el('div',{className:'sheet'},edit.d));
-  screen.append(top,inner);
+  screen.append(nav,top,inner);
   updaters.push(()=>{
     const t=totals(cy.m,settings.rounding),pending=pendingIn(cy);
     title.textContent=cy.n||'Ciclo sin nombre';
     setNumber(value,avg(t));value.classList.toggle('empty',!t.c);
-    meta.textContent=plural(t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado '+avg(total(data.cycles.slice(0,i+1)));
+    meta.textContent=plural(t.c,'crédito')+' con nota'+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado al cierre: '+avg(total(data.cycles.slice(0,i+1)));
   });
   screen.scrollTop=keep;
 }
@@ -287,23 +287,18 @@ function cycleScreen(){
 // La pantalla crece desde la portada que se tocó y vuelve a ella al salir.
 function clipTo(tile){
   const a=tile.firstChild.getBoundingClientRect(),s=$('screen').getBoundingClientRect();
-  return 'inset('+(a.top-s.top)+'px '+(s.right-a.right)+'px '+(s.bottom-a.bottom)+'px '+(a.left-s.left)+'px round 22px)';
+  return 'inset('+(a.top-s.top)+'px '+(s.right-a.right)+'px '+(s.bottom-a.bottom)+'px '+(a.left-s.left)+'px round 25px)';
 }
 const FULL='inset(0px 0px 0px 0px round 0px)';
-// Recorte que hay ahora en pantalla, si la transición va a medias.
-function clipNow(){
-  const c=$('screen').hidden?'':getComputedStyle($('screen')).clipPath;
-  return c.startsWith('inset')?c:null;
-}
 const tileOf=i=>$('grid').querySelector('[data-i="'+i+'"]');
 
 function showCycle(i,tile){
-  const screen=$('screen'),from=clipNow();
+  const screen=$('screen');
   anim?.cancel();current=i;screen.hidden=false;shown=new WeakMap();
   $('home').inert=true;document.documentElement.classList.add('locked');
   render();screen.scrollTop=0;
   if(tile&&!calm.matches)stagger(screen,'enter',screen.querySelector('.inner').children);
-  if(tile)anim=screen.animate(calm.matches?[{opacity:0},{opacity:1}]:[{clipPath:from??clipTo(tile)},{clipPath:FULL}],{duration:calm.matches?180:320,easing:'cubic-bezier(.32,.72,0,1)'});
+  if(tile)anim=screen.animate(calm.matches?[{opacity:0},{opacity:1}]:[{clipPath:clipTo(tile)},{clipPath:FULL}],{duration:calm.matches?180:320,easing:'cubic-bezier(.32,.72,0,1)'});
   screen.querySelector('.back').focus({preventScroll:true});
 }
 function openCycle(i,tile){history.pushState({cycle:i},'');showCycle(i,tile)}
@@ -311,13 +306,12 @@ function openCycle(i,tile){history.pushState({cycle:i},'');showCycle(i,tile)}
 function hideCycle(){
   const screen=$('screen'),i=current;
   if(screen.hidden)return;
-  const from=clipNow()??FULL;
   anim?.cancel();current=null;
   $('home').inert=false;document.documentElement.classList.remove('locked');
   const tile=i===null?null:tileOf(i);
   const done=()=>{screen.hidden=true;screen.textContent=''};
   if(!tile){done();render();return}
-  anim=screen.animate(calm.matches?[{opacity:1},{opacity:0}]:[{clipPath:from},{clipPath:clipTo(tile)}],{duration:calm.matches?150:240,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+  anim=screen.animate(calm.matches?[{opacity:1},{opacity:0}]:[{clipPath:FULL},{clipPath:clipTo(tile)}],{duration:calm.matches?150:240,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
   anim.onfinish=()=>{done();anim.cancel()};
   tile.focus({preventScroll:true});
 }

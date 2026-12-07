@@ -1,7 +1,7 @@
 // Primero la red (así las actualizaciones llegan solas) y, sin conexión, la caché.
 // El prefijo evita tocar las cachés de otras apps del mismo dominio.
 const PREFIX='mi-promedio-';
-const CACHE=PREFIX+'v6';
+const CACHE=PREFIX+'v7';
 const FILES=['./','./index.html','./styles.css','./calculo.js','./app.js','./manifest.json',
   './icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable-512.png','./icons/apple-touch-icon.png'];
 const URLS=new Set(FILES.map(f=>new URL(f,self.location).href));
