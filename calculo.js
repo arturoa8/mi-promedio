@@ -1,0 +1,84 @@
+// Cálculo del promedio y validación de datos. Sin DOM.
+
+const num=s=>{s=String(s).trim().replace(',','.');return s===''||isNaN(+s)?null:+s};
+const parse=e=>e.split(' ').filter(Boolean).map(t=>{const [p,g]=t.split(':');return {p,g:g||''}});
+const pack=a=>a.map(x=>x.p+':'+x.g).join(' ');
+
+// offset: cuánto antes de la meta ya redondea hacia ella (para "nota que necesitas").
+const ROUNDING={
+  int:  {label:'Al entero (.5 hacia arriba)',offset:0.5,  fn:x=>Math.floor(x+0.5+1e-9)},
+  dec1: {label:'A 1 decimal',                offset:0.05, fn:x=>Math.floor(x*10+0.5+1e-9)/10},
+  dec2: {label:'A 2 decimales',              offset:0.005,fn:x=>Math.floor(x*100+0.5+1e-9)/100},
+  trunc:{label:'Al entero, hacia abajo',     offset:0,    fn:x=>Math.floor(x+1e-9)},
+  none: {label:'Sin redondeo',               offset:0,    fn:x=>Math.round(x*1e9)/1e9}
+};
+const DEFAULTS={pass:11,max:20,rounding:'int'};
+
+function course(m,rounding='int'){
+  if(m.e===undefined){const g=num(m.g??'');return {g,raw:g}}
+  let sum=0,done=0,pend=0;
+  for(const x of parse(m.e)){const p=num(x.p)||0,g=num(x.g);if(g===null)pend+=p;else{sum+=p*g/100;done+=p}}
+  const total=done+pend;
+  return {raw:sum,sum,pend,total,g:pend===0&&total===100?ROUNDING[rounding].fn(sum):null};
+}
+function totals(ms,rounding){let c=0,s=0;for(const m of ms){const g=course(m,rounding).g,cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g}}return {c,s}}
+const avg=t=>t.c?(t.s/t.c).toFixed(2):'–';
+
+// ---- validación ----
+const NUMERIC=/^[\d.,]*$/;
+const isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+const isGrade=x=>(typeof x==='number'&&isFinite(x)&&x>=0)||(typeof x==='string'&&x.length<=20&&NUMERIC.test(x));
+function check(ok,msg){if(!ok)throw new Error(msg)}
+
+function cleanSettings(s){
+  check(isObj(s),'Los ajustes no tienen el formato esperado.');
+  const {pass,max,rounding}={...DEFAULTS,...s};
+  check(typeof max==='number'&&isFinite(max)&&max>0&&max<=1000,'La nota máxima no es válida.');
+  check(typeof pass==='number'&&isFinite(pass)&&pass>=0&&pass<=max,'La nota aprobatoria debe estar entre 0 y la máxima.');
+  check(Object.hasOwn(ROUNDING,rounding),'El tipo de redondeo no es válido.');
+  return {pass,max,rounding};
+}
+
+function cleanCourse(m,where){
+  check(isObj(m),where+': no es un curso.');
+  check(typeof m.n==='string'&&m.n.length<=200,where+': falta el nombre.');
+  check(isGrade(m.c),where+': los créditos no son un número.');
+  const out={n:m.n,c:m.c};
+  if(m.e===undefined){
+    const g=m.g??'';
+    check(isGrade(g),where+': la nota no es un número.');
+    out.g=g;
+    return out;
+  }
+  check(typeof m.e==='string'&&m.e.length<=5000,where+': las evaluaciones no tienen el formato "peso:nota".');
+  const tokens=m.e.split(' ').filter(Boolean);
+  check(tokens.length<=100,where+': demasiadas evaluaciones.');
+  for(const t of tokens){
+    const parts=t.split(':');
+    check(parts.length===2&&parts.every(p=>NUMERIC.test(p)),where+': evaluación no válida ("'+t.slice(0,30)+'").');
+  }
+  out.e=m.e;
+  // "en": nombres de las evaluaciones, en el mismo orden que "e" (opcional).
+  if(m.en!==undefined){
+    check(Array.isArray(m.en)&&m.en.length<=100&&m.en.every(n=>typeof n==='string'&&n.length<=100),where+': los nombres de evaluación no son válidos.');
+    out.en=m.en.slice(0,tokens.length);
+  }
+  return out;
+}
+
+// Devuelve una copia limpia de {cycles, settings?} o lanza un Error con el motivo.
+function cleanData(d){
+  check(isObj(d)&&Array.isArray(d.cycles),'No es un respaldo de Mi promedio: falta la lista de ciclos.');
+  check(d.cycles.length<=200,'Demasiados ciclos.');
+  const cycles=d.cycles.map((cy,i)=>{
+    const where='Ciclo '+(i+1);
+    check(isObj(cy)&&typeof cy.n==='string'&&cy.n.length<=200&&Array.isArray(cy.m),where+': falta el nombre o la lista de cursos.');
+    check(cy.m.length<=300,where+': demasiados cursos.');
+    return {n:cy.n,m:cy.m.map((m,j)=>cleanCourse(m,where+', curso '+(j+1)))};
+  });
+  const out={cycles};
+  if(d.settings!==undefined)out.settings=cleanSettings(d.settings);
+  return out;
+}
+
+if(typeof module!=='undefined')module.exports={num,parse,pack,course,totals,avg,cleanData,cleanSettings,ROUNDING,DEFAULTS};

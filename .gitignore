@@ -1,0 +1,8 @@
+# Datos personales: nunca subirlos
+mis-notas.json
+mi-promedio-respaldo-*.json
+
+# Copia de la versión anterior y archivos locales
+index.original.html
+.claude/
+.DS_Store

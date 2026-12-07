@@ -1,0 +1,37 @@
+:root{--bg:#f5f4f0;--card:#fff;--ink:#1b1c1e;--mut:#6b6d72;--line:#e3e1da;--acc:#c4541a;--on-acc:#fff;--bad:#b3261e;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#121315;--card:#1c1e21;--ink:#ececee;--mut:#9a9da3;--line:#2e3135;--acc:#ff8a4c;--on-acc:#1b1c1e;--bad:#ff8077}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) calc(14px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+main{max-width:520px;margin:auto}
+input,button,select{font:inherit;color:inherit}
+/* 16px evita que iPhone haga zoom al tocar un campo. */
+input,select{font-size:16px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-width:0;width:100%}
+input::placeholder{color:var(--mut);opacity:.7}
+button{background:none;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:42px;cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+header{padding:22px 2px 14px}
+.big{font-size:64px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--acc)}
+.mut{color:var(--mut);font-size:13px}
+.bad{color:var(--bad)}
+#st{min-height:20px}
+.card,details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 0 10px;padding:0 14px}
+.card{padding:4px 14px}
+.card h2{font-size:18px;margin:12px 0 4px}
+.card ol{padding-left:20px}
+.card li{margin-bottom:4px}
+summary{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:13px 0;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary span{min-width:0;overflow-wrap:anywhere}
+summary b{font-variant-numeric:tabular-nums}
+details details{border:0;border-top:1px solid var(--line);border-radius:0;margin:0;padding:0}
+.tools{margin-top:24px}
+.body{padding-bottom:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px 42px;gap:6px;margin-bottom:8px;align-items:center}
+.row.head{font-size:12px;color:var(--mut);margin-bottom:2px}
+.row button{padding:7px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;align-items:end}
+label{font-size:12px;color:var(--mut);display:block}
+label input,label select{color:var(--ink);margin-top:2px}
+.gap{margin-bottom:8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}

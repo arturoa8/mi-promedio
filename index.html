@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mi promedio</title>
+<meta name="description" content="Calculadora de promedio ponderado universitario para el celular. Registra cursos, créditos y notas, y calcula la nota que necesitas.">
+<meta name="theme-color" content="#f5f4f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121315" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi promedio">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+<link rel="stylesheet" href="./styles.css">
+</head><body><main>
+<header>
+  <div class="mut">Promedio ponderado acumulado</div>
+  <div class="big" id="ppa">–</div>
+  <div class="mut" id="sub"></div>
+  <div class="mut" id="st" role="status"></div>
+  <div class="bad" id="aviso" role="alert"></div>
+</header>
+
+<section class="card" id="guia" hidden>
+  <h2>Empieza con tu primer ciclo</h2>
+  <ol>
+    <li>Crea un ciclo y ponle nombre.</li>
+    <li>Agrega cada curso con sus créditos.</li>
+    <li>Escribe el peso y la nota de cada evaluación. Deja vacías las que faltan.</li>
+  </ol>
+  <div class="acts">
+    <button type="button" class="primary" id="first">Crear mi primer ciclo</button>
+    <button type="button" id="first-import">Importar un respaldo</button>
+  </div>
+  <p class="mut">Tus notas se guardan solo en este dispositivo.</p>
+  <p class="mut"><b>Para instalarla:</b> en iPhone (Safari), Compartir → Agregar a inicio. En Android (Chrome), menú ⋮ → Instalar aplicación. En iPhone la app instalada guarda sus datos aparte de Safari: instálala antes de escribir tus notas.</p>
+</section>
+
+<details id="meta" hidden><summary><span>Meta de PPA</span></summary><div class="body">
+  <div class="two"><label>PPA que quiero<input id="mt" inputmode="decimal" value="14.5"></label><label>Créditos que faltan<input id="mc" inputmode="numeric" value="18"></label></div>
+  <div id="mr"></div>
+</div></details>
+
+<div id="list"></div>
+<button type="button" id="addc" hidden>+ Agregar ciclo</button>
+
+<details class="tools"><summary><span>Ajustes</span></summary><div class="body">
+  <div class="two"><label>Nota aprobatoria<input id="s-pass" inputmode="decimal"></label><label>Nota máxima<input id="s-max" inputmode="decimal"></label></div>
+  <label>Redondeo de la nota final del curso<select id="s-round"></select></label>
+  <p class="bad" id="s-msg" role="alert"></p>
+</div></details>
+
+<details><summary><span>Respaldo</span></summary><div class="body">
+  <p class="mut">Guarda una copia de vez en cuando: si borras los datos del navegador o cambias de celular, es la única forma de recuperar tus notas.</p>
+  <div class="acts"><button type="button" id="export">Exportar notas</button><button type="button" id="import">Importar notas</button></div>
+  <p class="mut" id="b-msg" role="status"></p>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</div></details>
+<noscript><p>Esta calculadora necesita JavaScript.</p></noscript>
+</main>
+<script src="./calculo.js"></script>
+<script src="./app.js"></script>
+</body></html>

@@ -1,0 +1,39 @@
+# Mi promedio
+
+Calculadora de promedio ponderado universitario. Funciona en el celular, se puede
+instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
+
+## Uso
+
+1. Crea un ciclo y agrega tus cursos con sus créditos.
+2. Escribe el peso y la nota de cada evaluación (deja vacías las pendientes).
+3. En **Ajustes** puedes cambiar la nota aprobatoria, la máxima y el redondeo.
+4. En **Respaldo** exporta una copia de tus notas de vez en cuando.
+
+## Instalar
+
+- iPhone (Safari): Compartir → Agregar a inicio.
+- Android (Chrome): menú ⋮ → Instalar aplicación.
+
+## Formato del respaldo
+
+```json
+{"cycles":[{"n":"Ciclo","m":[
+  {"n":"Curso con nota final","c":3,"g":15},
+  {"n":"Curso por evaluaciones","c":4,"e":"40:14 60:","en":["Parcial","Final"]}
+]}],
+"settings":{"pass":11,"max":20,"rounding":"int"}}
+```
+
+`e` es `peso:nota` por evaluación (peso en %, nota vacía = pendiente). `en` y
+`settings` son opcionales.
+
+## Desarrollo
+
+HTML, CSS y JavaScript sin dependencias. Para probarlo:
+
+```bash
+python3 -m http.server 8000
+```
+
+Si agregas un archivo nuevo, inclúyelo en la lista `FILES` de `sw.js`.
