@@ -84,10 +84,16 @@ function field(label,value,oninput,mode){
   return el('label',{},label,i);
 }
 function digitsOnly(i){const c=i.value.replace(/[^\d.,]/g,'');if(c!==i.value)i.value=c}
-function remove(text,fn,node){
+// Pide un segundo toque; "ask" es lo que dice mientras lo espera.
+function remove(text,fn,node,ask='¿Seguro? Toca otra vez'){
   const b=button(text,null,'quiet end');let armed=false,gone=false;
   b.onclick=async()=>{
-    if(!armed){armed=true;b.textContent='¿Seguro? Toca otra vez';b.classList.add('armed');setTimeout(()=>{armed=false;b.textContent=text;b.classList.remove('armed')},3000);return}
+    if(!armed){
+      const label=b.ariaLabel;
+      armed=true;b.textContent=ask;b.classList.add('armed');if(label)b.ariaLabel=ask+' '+label;
+      setTimeout(()=>{armed=false;b.textContent=text;b.classList.remove('armed');if(label)b.ariaLabel=label},3000);
+      return;
+    }
     if(gone)return;
     gone=true;
     if(node)await fadeOut(node);
@@ -122,7 +128,8 @@ function evaluations(body,m){
       f.oninput=()=>{if(mode)digitsOnly(f);x[key]=f.value;set();save();refresh()};
       return f;
     };
-    const del=button('×',()=>{ev.splice(i,1);set();save();render()},'quiet');
+    const row=el('div',{className:'row'});
+    const del=remove('×',()=>{ev.splice(i,1);set()},row,'¿Borrar?');
     del.ariaLabel='Quitar evaluación '+(i+1);
     // Con "≈" puesto, la casilla guarda la nota esperada en vez de la real.
     let hoping=x.g===''&&x.h!=='';
@@ -132,7 +139,8 @@ function evaluations(body,m){
       hoping=!hoping;x.h='';grade.value=x.g;set();save();refresh();grade.focus();
     },'quiet mark');
     mark.ariaLabel='Nota esperada de la evaluación '+(i+1);
-    body.append(el('div',{className:'row'},input('n','Nombre','Ej. Parcial'),input('p','Peso','0','decimal'),grade,mark,del));
+    row.append(input('n','Nombre','Ej. Parcial'),input('p','Peso','0','decimal'),grade,mark,del);
+    body.append(row);
     updaters.push(()=>{
       const real=!hoping&&x.g!=='';
       const need=!hoping&&!real&&num(x.p)>0?needed(m,settings,goalOf(m)):null;

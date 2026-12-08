@@ -199,6 +199,9 @@ details.anim[open]>.body{animation:enter .26s var(--ease)}
 .row.head{font-size:.6875rem;font-weight:600;letter-spacing:.04em;color:var(--mut);margin-bottom:4px}
 .row button{min-height:44px;padding:0;font-size:1.25rem;font-weight:400}
 .row button.mark[aria-pressed=true]{background:var(--hope-bg);color:var(--hope-ink)}
+/* Al pedir confirmación, la × ocupa también el sitio de ≈ para que quepa la pregunta. */
+.row button.armed{grid-column:4/-1;font-size:.75rem;font-weight:600}
+.row:has(.armed) .mark{display:none}
 .row input.need::placeholder{color:var(--need-ink);font-weight:700;opacity:1}
 .row input.out::placeholder{color:var(--bad)}
 .row input.hope{color:var(--hope-ink);font-weight:700;background:var(--hope-bg);outline:1.5px dashed var(--hope);outline-offset:-1.5px}
