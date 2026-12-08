@@ -11,8 +11,8 @@ instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
    curso, el ancho es el peso de la evaluación; el relleno y el número, tu nota.
    En una evaluación sin nota aparece, en naranja y punteado, lo que necesitas
    para aprobar (o para la nota que quieras). Con **≈** pones la que esperas, en
-   verde: se recalcula lo demás y verás un promedio **proyectado** aparte. Los
-   promedios oficiales cuentan solo notas reales.
+   verde: se recalcula lo demás y el número grande pasa a ser el promedio
+   **proyectado**. Debajo queda el que cuenta solo notas reales.
 4. Arriba puedes promediar toda la carrera, los últimos 3 ciclos o los que elijas.
    Un ciclo cuenta como verano si su nombre contiene "verano".
 5. En **Ajustes** puedes cambiar la nota aprobatoria, la máxima y el redondeo.

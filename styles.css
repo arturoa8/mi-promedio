@@ -72,8 +72,10 @@ button.armed{background:var(--bad);color:var(--card)}
 .big{margin:0;font-size:clamp(4rem,22.5vw,6.5rem);font-weight:700;line-height:1;letter-spacing:-.065em}
 .dec{opacity:.38;letter-spacing:-.045em}
 .big.empty{opacity:.3}
+#ppa.guess{color:var(--hope-ink)}
+.approx{margin-right:.06em;font-size:.55em;opacity:.75}
 #sub{margin:4px 0 0}
-.proj{width:max-content;max-width:100%;margin:10px 0 0;padding:5px 12px;border:1.5px dashed var(--hope);border-radius:14px;color:var(--hope-ink);font-size:.8125rem;font-weight:600}
+.proj{width:max-content;max-width:100%;margin:8px 0 6px;padding:3px 12px;border:1.5px dashed var(--hope);border-radius:14px;color:var(--hope-ink);font-size:.8125rem;font-weight:600}
 .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 10px;padding:5px;border-radius:999px;background:var(--shell);box-shadow:inset 0 0 0 1px var(--hair)}
 .seg::before{content:"";position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:999px;background:var(--thumb);box-shadow:var(--glint),var(--float);transform:translateX(calc(var(--at,0)*100%));transition:transform .3s var(--glide)}
 .seg button{position:relative;min-height:40px;padding:6px 4px;background:transparent;color:var(--mut);font-size:.8125rem}
@@ -126,6 +128,7 @@ button.armed{background:var(--bad);color:var(--card)}
 .panel .big{margin:0 0 6px;font-size:clamp(4rem,21vw,5.75rem)}
 .panel .meta{margin:0;font-size:.8125rem;opacity:.86}
 .panel .proj{border-color:rgb(255 255 255/.65);color:#fff}
+.panel .meta+.meta{margin-top:8px;opacity:.7}
 .inner{max-width:472px;margin:auto;padding:18px 8px calc(64px + env(safe-area-inset-bottom))}
 .inner>.mut{padding-inline:12px}
 

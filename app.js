@@ -289,10 +289,12 @@ function cover(cy,i){
     picked.has(cy)?picked.delete(cy):picked.add(cy);refresh();
   };
   updaters.push(()=>{
-    const t=totals(cy.m,settings),pending=pendingIn(cy),included=chosen().includes(cy);
+    const t=totals(cy.m,settings),p=totals(cy.m,settings,hoped),guess=p.c>t.c;
+    const pending=pendingIn(cy),included=chosen().includes(cy);
     name.textContent=cy.n||'Ciclo sin nombre';
-    setNumber(value,avg(t,2));
-    detail.textContent=plural(cy.m.length,'curso')+' · '+plural(t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
+    setNumber(value,avg(guess?p:t,2));
+    if(guess)value.prepend(el('span',{className:'approx',textContent:'≈'}));
+    detail.textContent=(guess?'Proyectado · ':'')+plural(cy.m.length,'curso')+' · '+plural(guess?p.c:t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
     b.classList.toggle('now',i===data.cycles.length-1);
     b.classList.toggle('summer',isSummer(cy));
     b.classList.toggle('off',view!=='all'&&!included);
@@ -304,13 +306,14 @@ function cover(cy,i){
 function header(){
   const graded=data.cycles.filter(c=>totals(c.m,settings).c);
   $('views').hidden=graded.length<2&&view==='all';
-  const list=chosen(),t=totals(allCourses(list),settings);
+  const list=chosen(),t=totals(allCourses(list),settings),p=totals(allCourses(list),settings,hoped);
+  // Si hay notas esperadas manda el proyectado; el de las reales queda debajo.
+  const guess=p.c>t.c;
   $('what').textContent=view==='all'?'Promedio ponderado de la carrera':view==='pick'?'Promedio de los ciclos elegidos':list.map(c=>c.n||'Ciclo sin nombre').join(' · ')||'Aún no hay ciclos que contar';
-  setNumber($('ppa'),avg(t));$('ppa').classList.toggle('empty',!t.c);
+  setNumber($('ppa'),avg(guess?p:t));$('ppa').classList.toggle('empty',!t.c&&!guess);
+  $('ppa').classList.toggle('guess',guess);$('proj').hidden=!guess;
   document.querySelector('.seg').style.setProperty('--at',['all','last','pick'].indexOf(view));
-  $('sub').textContent=plural(t.c,'crédito')+' con nota';
-  const p=totals(allCourses(list),settings,hoped);
-  $('proj').hidden=p.c<=t.c;$('proj').textContent='≈ Proyectado '+avg(p);
+  $('sub').textContent=guess?'Solo con notas reales: '+avg(t)+' ('+plural(t.c,'crédito')+')':plural(t.c,'crédito')+' con nota';
   $('sumwrap').hidden=view!=='last'||!data.cycles.some(isSummer);
   $('hint').hidden=view!=='pick';
   for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
@@ -328,11 +331,12 @@ function goalResult(){
 function cycleScreen(){
   const screen=$('screen'),i=current,cy=data.cycles[i],keep=screen.scrollTop;
   screen.textContent='';screen.style.setProperty('--h',hue(i));
-  const title=el('h2'),value=el('p',{className:'big'}),meta=el('p',{className:'meta'}),proj=el('p',{className:'proj'});
+  const title=el('h2'),value=el('p',{className:'big'}),meta=el('p',{className:'meta'});
+  const tag=el('p',{className:'proj',textContent:'≈ Proyectado'}),real=el('p',{className:'meta'});
   const back=button('',leave,'back');
   back.append(icon('back'),'Mi carrera');
   const nav=el('nav',{className:'island-nav'},back);
-  const top=el('header',{className:'top'},el('div',{className:'panel'},title,value,meta,proj));
+  const top=el('header',{className:'top'},el('div',{className:'panel'},title,tag,value,meta,real));
   const inner=el('div',{className:'inner'});
   if(!cy.m.length)inner.append(el('p',{className:'mut',textContent:'Agrega los cursos de este ciclo con “Agregar curso”.'}));
   cy.m.forEach((m,j)=>inner.append(courseView(cy,m,'c'+i+'m'+j)));
@@ -350,12 +354,13 @@ function cycleScreen(){
   inner.append(el('div',{className:'sheet'},edit.d));
   screen.append(nav,top,inner);
   updaters.push(()=>{
-    const t=totals(cy.m,settings),pending=pendingIn(cy);
+    const t=totals(cy.m,settings),p=totals(cy.m,settings,hoped),guess=p.c>t.c,pending=pendingIn(cy);
+    const until=allCourses(data.cycles.slice(0,i+1)),acc=avg(totals(until,settings));
     title.textContent=cy.n||'Ciclo sin nombre';
-    setNumber(value,avg(t));value.classList.toggle('empty',!t.c);
-    meta.textContent=plural(t.c,'crédito')+' con nota'+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado al cierre: '+avg(total(data.cycles.slice(0,i+1)));
-    const p=totals(cy.m,settings,hoped),until=totals(allCourses(data.cycles.slice(0,i+1)),settings,hoped);
-    proj.hidden=p.c<=t.c;proj.textContent='≈ Proyectado '+avg(p)+' · acumulado '+avg(until);
+    setNumber(value,avg(guess?p:t));value.classList.toggle('empty',!t.c&&!guess);
+    tag.hidden=real.hidden=!guess;
+    meta.textContent=plural(guess?p.c:t.c,'crédito')+(guess?'':' con nota')+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado al cierre: '+(guess?avg(totals(until,settings,hoped)):acc);
+    real.textContent=t.c?'Solo con notas reales: '+avg(t)+' · acumulado '+acc:'Todavía no hay notas reales en este ciclo.';
   });
   screen.scrollTop=keep;
 }
@@ -367,6 +372,8 @@ function clipTo(tile){
 }
 const FULL='inset(0px 0px 0px 0px round 0px)';
 const tileOf=i=>$('grid').querySelector('[data-i="'+i+'"]');
+// Dónde estaba la portada. En iPhone el teclado puede desplazarla por debajo del ciclo abierto.
+let homeY=0;
 // Recorte que hay ahora en pantalla si la transición va a medias.
 function clipNow(){
   const c=getComputedStyle($('screen')).clipPath;
@@ -378,6 +385,7 @@ function showCycle(i,animate){
   // Si se vuelve a entrar al ciclo que se estaba cerrando, sigue desde donde iba.
   const from=closing===i?clipNow():null;
   anim?.cancel();closing=null;screen.style.pointerEvents='';
+  if(current===null)homeY=scrollY;
   current=i;screen.hidden=false;shown=new WeakMap();
   $('home').inert=true;document.documentElement.classList.add('locked');
   render();screen.scrollTop=0;
@@ -397,6 +405,8 @@ function hideCycle(instant){
   const from=clipNow()??FULL;
   anim?.cancel();current=null;
   $('home').inert=false;document.documentElement.classList.remove('locked');
+  // Se cierra el teclado y se vuelve a donde estaba, antes de medir la portada.
+  document.activeElement?.blur?.();scrollTo(0,homeY);
   const tile=i===null||instant?null:tileOf(i);
   const done=()=>{closing=null;screen.style.pointerEvents='';screen.hidden=true;screen.textContent=''};
   if(instant||(i!==null&&!tile)){done();render();return}
