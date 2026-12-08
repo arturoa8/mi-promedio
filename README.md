@@ -9,6 +9,10 @@ instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
 2. Escribe el peso y la nota de cada evaluación (deja vacías las pendientes).
 3. Toca la portada de un ciclo para ver y editar sus cursos. En la barra de cada
    curso, el ancho es el peso de la evaluación; el relleno y el número, tu nota.
+   En una evaluación sin nota aparece, en naranja y punteado, lo que necesitas
+   para aprobar (o para la nota que quieras). Con **≈** pones la que esperas, en
+   verde: se recalcula lo demás y verás un promedio **proyectado** aparte. Los
+   promedios oficiales cuentan solo notas reales.
 4. Arriba puedes promediar toda la carrera, los últimos 3 ciclos o los que elijas.
    Un ciclo cuenta como verano si su nombre contiene "verano".
 5. En **Ajustes** puedes cambiar la nota aprobatoria, la máxima y el redondeo.
@@ -33,7 +37,8 @@ instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
 "settings":{"pass":11,"max":20,"rounding":"int","parts":true}}
 ```
 
-`e` es `peso:nota` por evaluación (peso en %, nota vacía = pendiente). `en`,
+`e` es `peso:nota` por evaluación (peso en %, nota vacía = pendiente). `x` son
+las notas esperadas, en el mismo orden (`""` = ninguna). `en`, `x`,
 `exact` (`true` = ese curso no redondea sus exámenes) y `settings` son opcionales.
 
 ## Desarrollo

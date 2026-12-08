@@ -26,7 +26,30 @@ function course(m,rules=DEFAULTS){
   const total=done+pend;
   return {raw:sum,sum,pend,total,g:pend===0&&total===100?ROUNDING[rules.rounding].fn(sum):null};
 }
-function totals(ms,rules){let c=0,s=0;for(const m of ms){const g=course(m,rules).g,cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g}}return {c,s}}
+// "x": la nota que se espera en cada evaluación que aún no sale, en el mismo orden que "e".
+// La nota real manda: "x" solo cuenta donde "e" está vacía.
+const hopeOf=(m,i,whole)=>partGrade(m.x?.[i]??'',whole);
+// Nota del curso contando las esperadas; null si todavía falta alguna.
+function hoped(m,rules=DEFAULTS){
+  if(m.e===undefined||!m.x)return course(m,rules).g;
+  return course({...m,e:pack(parse(m.e).map((x,i)=>num(x.g)===null?{p:x.p,g:m.x[i]??''}:x))},rules).g;
+}
+// Lo que hay que sacar en cada evaluación sin nota ni esperada para que el curso llegue a "target".
+// n=0: ya está asegurado. null: no falta ninguna o los pesos no suman 100.
+function needed(m,rules,target){
+  const whole=roundsParts(m,rules);let sum=0,total=0,open=0,count=0;
+  parse(m.e).forEach((x,i)=>{
+    const p=num(x.p)||0,g=partGrade(x.g,whole)??hopeOf(m,i,whole);
+    total+=p;
+    if(g!==null)sum+=p*g/100;else if(p){open+=p;count++}
+  });
+  if(total!==100||!open)return null;
+  const raw=(target-ROUNDING[rules.rounding].offset-sum)*100/open;
+  return {n:raw<=1e-9?0:whole?Math.ceil(raw-1e-9):Math.ceil(raw*10-1e-9)/10,count};
+}
+const finalGrade=(m,rules)=>course(m,rules).g;
+// Con gradeOf=hoped sale el promedio proyectado; los oficiales usan solo notas reales.
+function totals(ms,rules,gradeOf=finalGrade){let c=0,s=0;for(const m of ms){const g=gradeOf(m,rules),cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g}}return {c,s}}
 // PPP y PPA van con 4 decimales, como en la universidad; las portadas, con 2.
 const avg=(t,decimals=4)=>t.c?(t.s/t.c).toFixed(decimals):'–';
 const isSummer=cy=>/verano/i.test(cy.n);
@@ -79,6 +102,10 @@ function cleanCourse(m,where){
     check(Array.isArray(m.en)&&m.en.length<=100&&m.en.every(n=>typeof n==='string'&&n.length<=100),where+': los nombres de evaluación no son válidos.');
     out.en=m.en.slice(0,tokens.length);
   }
+  if(m.x!==undefined){
+    check(Array.isArray(m.x)&&m.x.length<=100&&m.x.every(g=>typeof g==='string'&&g.length<=20&&NUMERIC.test(g)),where+': las notas esperadas no son válidas.');
+    out.x=m.x.slice(0,tokens.length);
+  }
   return out;
 }
 
@@ -126,4 +153,4 @@ function readRecord(text){
   return {cycles,skipped};
 }
 
-if(typeof module!=='undefined')module.exports={num,parse,pack,roundsParts,partGrade,course,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};
+if(typeof module!=='undefined')module.exports={num,parse,pack,roundsParts,partGrade,course,hopeOf,hoped,needed,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};

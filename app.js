@@ -100,10 +100,18 @@ function fold(key,className){
   return {d,body,name,detail,val};
 }
 
+// Nota que se quiere en cada curso; mientras no se cambie, la aprobatoria.
+const wanted=new WeakMap(), goalOf=m=>wanted.get(m)??settings.pass;
+const needText=n=>n>settings.max?'>'+settings.max:n===0?'✓':String(n);
+
 function evaluations(body,m){
-  const ev=parse(m.e).map((x,i)=>({...x,n:m.en?.[i]??''}));
-  const set=()=>{m.e=pack(ev);if(ev.some(x=>x.n))m.en=ev.map(x=>x.n);else delete m.en};
-  if(ev.length)body.append(el('div',{className:'row head'},el('span',{},'Evaluación'),el('span',{},'Peso %'),el('span',{},'Nota'),el('span')));
+  const ev=parse(m.e).map((x,i)=>({...x,n:m.en?.[i]??'',h:m.x?.[i]??''}));
+  const set=()=>{
+    m.e=pack(ev);
+    if(ev.some(x=>x.n))m.en=ev.map(x=>x.n);else delete m.en;
+    if(ev.some(x=>x.h))m.x=ev.map(x=>x.h);else delete m.x;
+  };
+  if(ev.length)body.append(el('div',{className:'row head'},el('span',{},'Evaluación'),el('span',{},'Peso %'),el('span',{},'Nota'),el('span'),el('span')));
   ev.forEach((x,i)=>{
     const input=(key,aria,placeholder,mode)=>{
       const f=el('input',{value:x[key],placeholder,ariaLabel:aria+' de la evaluación '+(i+1),autocomplete:'off',maxLength:mode?20:100});
@@ -113,13 +121,32 @@ function evaluations(body,m){
     };
     const del=button('×',()=>{ev.splice(i,1);set();save();render()},'quiet');
     del.ariaLabel='Quitar evaluación '+(i+1);
-    body.append(el('div',{className:'row'},input('n','Nombre','Ej. Parcial'),input('p','Peso','0','decimal'),input('g','Nota','–','decimal'),del));
+    // Con "≈" puesto, la casilla guarda la nota esperada en vez de la real.
+    let hoping=x.g===''&&x.h!=='';
+    const grade=el('input',{value:hoping?x.h:x.g,inputMode:'decimal',autocomplete:'off',maxLength:20});
+    grade.oninput=()=>{digitsOnly(grade);x[hoping?'h':'g']=grade.value;set();save();refresh()};
+    const mark=button('≈',()=>{
+      hoping=!hoping;x.h='';grade.value=x.g;set();save();refresh();grade.focus();
+    },'quiet mark');
+    mark.ariaLabel='Nota esperada de la evaluación '+(i+1);
+    body.append(el('div',{className:'row'},input('n','Nombre','Ej. Parcial'),input('p','Peso','0','decimal'),grade,mark,del));
+    updaters.push(()=>{
+      const real=!hoping&&x.g!=='';
+      const need=!hoping&&!real&&num(x.p)>0?needed(m,settings,goalOf(m)):null;
+      mark.style.visibility=real?'hidden':'';
+      mark.ariaPressed=hoping;
+      grade.ariaLabel=(hoping?'Nota esperada':'Nota')+' de la evaluación '+(i+1);
+      grade.classList.toggle('hope',hoping);
+      grade.classList.toggle('need',!!need);
+      grade.classList.toggle('out',!!need&&need.n>settings.max);
+      grade.placeholder=hoping?'?':need?needText(need.n):'–';
+    });
   });
-  if(ev.length)body.append(el('p',{className:'mut',textContent:'Deja la nota vacía si está pendiente.'}));
+  if(ev.length)body.append(el('p',{className:'mut',textContent:'Deja vacía la nota que no ha salido: en naranja verás lo que necesitas. Toca ≈ para poner la que esperas.'}));
   const cards=()=>[...$('screen').querySelectorAll('.course')];
   return button('+ Evaluación',()=>{
     const j=cards().indexOf(body.parentElement);
-    ev.push({p:'0',g:'',n:''});set();save();render();
+    ev.push({p:'0',g:'',n:'',h:''});set();save();render();
     appear([...cards()[j].querySelectorAll('.row:not(.head)')].at(-1));
   });
 }
@@ -167,17 +194,26 @@ function gradeStrip(m){
   shown.set(m,items.map(t=>t.s));
   function update(){
     const parts=parse(m.e),spoken=[];
+    const whole=roundsParts(m,settings),need=needed(m,settings,goalOf(m));
     node.hidden=!parts.some(x=>num(x.p)>0);
     parts.forEach((x,i)=>{
       const t=items[i];if(!t)return;
-      const p=num(x.p)||0,g=partGrade(x.g,roundsParts(m,settings)),label=m.en?.[i]??'';
+      const p=num(x.p)||0,real=partGrade(x.g,whole),label=m.en?.[i]??'';
+      // Cada barra es una nota real, la que se espera o la que se necesita.
+      const hope=real===null?hopeOf(m,i,whole):null;
+      const ask=real===null&&hope===null&&p&&need?need.n:null;
+      const g=real??hope??(ask===null?null:Math.min(ask,settings.max));
       t.part.hidden=!p;t.part.style.flex=p+' '+p+' 30px';
       t.part.classList.toggle('pending',g===null);
+      t.part.classList.toggle('hope',hope!==null);
+      t.part.classList.toggle('need',ask!==null);
+      t.part.classList.toggle('out',ask!==null&&ask>settings.max);
       t.weight.textContent=p+'%';t.name.textContent=label;
-      t.fill.classList.toggle('low',g!==null&&g<settings.pass);
-      t.s.empty=g===null;t.s.text=String(g??'–');t.s.digits=(String(g??'').split('.')[1]??'').length;
+      t.fill.classList.toggle('low',real!==null&&real<settings.pass);
+      t.s.empty=g===null;t.s.text=ask!==null?needText(ask):String(g??'–');t.s.digits=(String(g??'').split('.')[1]??'').length;
       spring(t.s,g??0,t.s.fresh?170+i*55:0);t.s.fresh=false;
-      if(p)spoken.push((label||'Evaluación '+(i+1))+', '+p+'%: '+(g??'pendiente'));
+      const said=ask!==null?(ask>settings.max?'ya no alcanza':'necesitas '+ask):hope!==null?'esperas '+hope:real??'pendiente';
+      if(p)spoken.push((label||'Evaluación '+(i+1))+', '+p+'%: '+said);
     });
     node.setAttribute('aria-label',spoken.join('; '));
   }
@@ -189,7 +225,6 @@ function courseView(cy,m,key){
   const strip=m.e===undefined?null:gradeStrip(m);
   if(strip)d.firstChild.append(strip.node);
   body.append(el('div',{className:'two name'},field('Curso',m.n,v=>m.n=v),field('Créditos',m.c,v=>m.c=num(v)??0,'decimal')));
-  let target=settings.pass;
   const acts=el('div',{className:'acts'});
   if(m.e===undefined){
     body.append(el('div',{className:'two'},field('Nota final',m.g,v=>m.g=v,'decimal')),over);
@@ -200,8 +235,8 @@ function courseView(cy,m,key){
     const exactRow=el('label',{className:'check'},exact,'En este curso no se redondean los exámenes');
     body.append(exactRow);
     updaters.push(()=>{exactRow.hidden=!settings.parts});
-    const t=el('input',{value:target,inputMode:'decimal'});
-    t.oninput=()=>{digitsOnly(t);target=num(t.value)??settings.pass;refresh()};
+    const t=el('input',{value:goalOf(m),inputMode:'decimal'});
+    t.oninput=()=>{digitsOnly(t);const v=num(t.value);v===null?wanted.delete(m):wanted.set(m,v);refresh()};
     goal.append('Nota que quiero en el curso',t);
     body.append(goal,info,over);
     acts.append(add);
@@ -212,9 +247,12 @@ function courseView(cy,m,key){
     const r=course(m,settings);
     name.textContent=m.n||'Curso sin nombre';
     detail.textContent=plural(num(m.c)||0,'crédito')+(r.pend&&r.total===100?' · falta el '+r.pend+'%':'');
-    val.textContent=r.g===null?'pendiente':m.e!==undefined&&/^dec/.test(settings.rounding)?r.g.toFixed(+settings.rounding.slice(3)):r.g;
-    val.className='val'+(r.g===null?' pend':r.g<settings.pass?' bad':'');
-    const grades=m.e===undefined?[m.g??'']:parse(m.e).map(x=>x.g);
+    const fmt=g=>m.e!==undefined&&/^dec/.test(settings.rounding)?g.toFixed(+settings.rounding.slice(3)):g;
+    // Sin nota final pero con todo lo pendiente "esperado": se muestra proyectada.
+    const guess=r.g===null?hoped(m,settings):null;
+    val.textContent=r.g!==null?fmt(r.g):guess!==null?'≈ '+fmt(guess):'pendiente';
+    val.className='val'+(r.g!==null?(r.g<settings.pass?' bad':''):guess!==null?' hope':' pend');
+    const grades=m.e===undefined?[m.g??'']:[...parse(m.e).map(x=>x.g),...m.x??[]];
     const high=grades.some(g=>num(g)>settings.max);
     over.textContent=high?'Hay una nota mayor que la máxima ('+settings.max+'). Revísala.':'';
     over.hidden=!high;
@@ -224,11 +262,12 @@ function courseView(cy,m,key){
     if(r.total!==100){info.textContent='Los pesos suman '+r.total+'%, deben sumar 100%.';info.className='result bad';return}
     info.className='result';
     if(!r.pend){info.textContent='Promedio antes de redondear: '+r.sum.toFixed(2);return}
-    const need=(target-ROUNDING[settings.rounding].offset-r.sum)*100/r.pend;
-    // Si falta un solo examen y se redondea, basta decir la nota entera.
-    const whole=roundsParts(m,settings)&&parse(m.e).filter(x=>num(x.g)===null&&num(x.p)>0).length===1;
-    const n=whole?Math.ceil(need-1e-9):Math.ceil(need*10-1e-9)/10;
-    info.textContent=need<=0?'Ya aseguraste un '+target+'.':n>settings.max?'Ya no alcanza para un '+target+'.':'Necesitas '+n.toFixed(whole?0:1)+' en promedio en el '+r.pend+'% pendiente.';
+    const target=goalOf(m),need=needed(m,settings,target);
+    if(!need){info.textContent='Con lo que esperas terminarías con '+fmt(guess)+'.';return}
+    const hoping=parse(m.e).some((x,i)=>num(x.g)===null&&num(m.x?.[i]??'')!==null);
+    const text=need.n===0?'ya aseguraste un '+target+'.':need.n>settings.max?'ya no alcanza para un '+target+'.':
+      'necesitas '+need.n+(need.count===1?' en la evaluación que falta':' en cada una de las '+need.count+' que faltan')+' para un '+target+'.';
+    info.textContent=hoping?'Si sacas lo que esperas, '+text:text[0].toUpperCase()+text.slice(1);
   });
   return d;
 }
@@ -270,6 +309,8 @@ function header(){
   setNumber($('ppa'),avg(t));$('ppa').classList.toggle('empty',!t.c);
   document.querySelector('.seg').style.setProperty('--at',['all','last','pick'].indexOf(view));
   $('sub').textContent=plural(t.c,'crédito')+' con nota';
+  const p=totals(allCourses(list),settings,hoped);
+  $('proj').hidden=p.c<=t.c;$('proj').textContent='≈ Proyectado '+avg(p);
   $('sumwrap').hidden=view!=='last'||!data.cycles.some(isSummer);
   $('hint').hidden=view!=='pick';
   for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
@@ -287,11 +328,11 @@ function goalResult(){
 function cycleScreen(){
   const screen=$('screen'),i=current,cy=data.cycles[i],keep=screen.scrollTop;
   screen.textContent='';screen.style.setProperty('--h',hue(i));
-  const title=el('h2'),value=el('p',{className:'big'}),meta=el('p',{className:'meta'});
+  const title=el('h2'),value=el('p',{className:'big'}),meta=el('p',{className:'meta'}),proj=el('p',{className:'proj'});
   const back=button('',leave,'back');
   back.append(icon('back'),'Mi carrera');
   const nav=el('nav',{className:'island-nav'},back);
-  const top=el('header',{className:'top'},el('div',{className:'panel'},title,value,meta));
+  const top=el('header',{className:'top'},el('div',{className:'panel'},title,value,meta,proj));
   const inner=el('div',{className:'inner'});
   if(!cy.m.length)inner.append(el('p',{className:'mut',textContent:'Agrega los cursos de este ciclo con “Agregar curso”.'}));
   cy.m.forEach((m,j)=>inner.append(courseView(cy,m,'c'+i+'m'+j)));
@@ -313,6 +354,8 @@ function cycleScreen(){
     title.textContent=cy.n||'Ciclo sin nombre';
     setNumber(value,avg(t));value.classList.toggle('empty',!t.c);
     meta.textContent=plural(t.c,'crédito')+' con nota'+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado al cierre: '+avg(total(data.cycles.slice(0,i+1)));
+    const p=totals(cy.m,settings,hoped),until=totals(allCourses(data.cycles.slice(0,i+1)),settings,hoped);
+    proj.hidden=p.c<=t.c;proj.textContent='≈ Proyectado '+avg(p)+' · acumulado '+avg(until);
   });
   screen.scrollTop=keep;
 }
