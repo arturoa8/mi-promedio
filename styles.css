@@ -74,6 +74,11 @@ button.armed{background:var(--bad);color:var(--card)}
 .big.empty{opacity:.3}
 #ppa.guess{color:var(--hope-ink)}
 .approx{margin-right:.06em;font-size:.55em;opacity:.75}
+/* Burbujas para elegir qué notas cuenta el promedio. */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+.chips button{max-width:100%;min-height:38px;padding:5px 13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8125rem;color:var(--mut);background:var(--shell);box-shadow:inset 0 0 0 1px var(--hair)}
+.chips button[aria-pressed=true]{color:var(--bg);background:var(--ink);box-shadow:none}
+.chips button[data-count=proj][aria-pressed=true]{color:var(--hope-ink);background:var(--hope-bg);outline:1.5px dashed var(--hope);outline-offset:-1.5px}
 #sub{margin:4px 0 0}
 .proj{width:max-content;max-width:100%;margin:8px 0 6px;padding:3px 12px;border:1.5px dashed var(--hope);border-radius:14px;color:var(--hope-ink);font-size:.8125rem;font-weight:600}
 .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 10px;padding:5px;border-radius:999px;background:var(--shell);box-shadow:inset 0 0 0 1px var(--hair)}

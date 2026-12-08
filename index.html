@@ -21,7 +21,11 @@
 <header class="hero">
   <p class="tag">Mi promedio</p>
   <h1 class="eyebrow" id="what">Promedio ponderado de la carrera</h1>
-  <p class="proj" id="proj" hidden>≈ Proyectado</p>
+  <div class="chips" id="count" role="group" aria-label="Qué notas contar" hidden>
+    <button type="button" data-count="proj" aria-pressed="false">≈ Proyectado</button>
+    <button type="button" data-count="real" aria-pressed="false">Reales</button>
+    <button type="button" data-count="closed" aria-pressed="false"></button>
+  </div>
   <p class="big" id="ppa">–</p>
   <p class="mut" id="sub"></p>
   <div id="views" hidden>

@@ -58,6 +58,13 @@ function lastCycles(cycles,n,rules,summers=false){
   return cycles.filter(cy=>(summers||!isSummer(cy))&&totals(cy.m,rules).c>0).slice(-n);
 }
 
+// Los ciclos hasta el último que ya tiene todas sus notas: se quitan los del final incompletos.
+function closedCycles(cycles,rules){
+  let n=cycles.length;
+  while(n&&(!cycles[n-1].m.length||cycles[n-1].m.some(m=>course(m,rules).g===null)))n--;
+  return cycles.slice(0,n);
+}
+
 // ---- validación ----
 const NUMERIC=/^[\d.,]*$/;
 const isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
@@ -153,4 +160,4 @@ function readRecord(text){
   return {cycles,skipped};
 }
 
-if(typeof module!=='undefined')module.exports={num,parse,pack,roundsParts,partGrade,course,hopeOf,hoped,needed,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};
+if(typeof module!=='undefined')module.exports={num,parse,pack,roundsParts,partGrade,course,hopeOf,hoped,needed,totals,avg,isSummer,lastCycles,closedCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};

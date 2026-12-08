@@ -12,7 +12,8 @@ instalar y no necesita conexión. Tus notas se guardan solo en tu dispositivo.
    En una evaluación sin nota aparece, en naranja y punteado, lo que necesitas
    para aprobar (o para la nota que quieras). Con **≈** pones la que esperas, en
    verde: se recalcula lo demás y el número grande pasa a ser el promedio
-   **proyectado**. Debajo queda el que cuenta solo notas reales.
+   **proyectado**. Sobre el promedio puedes cambiar entre proyectado, solo notas
+   reales, o hasta el último ciclo que ya tiene todas sus notas.
 4. Arriba puedes promediar toda la carrera, los últimos 3 ciclos o los que elijas.
    Un ciclo cuenta como verano si su nombre contiene "verano".
 5. En **Ajustes** puedes cambiar la nota aprobatoria, la máxima y el redondeo.

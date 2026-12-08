@@ -6,6 +6,9 @@ let data={cycles:[]}, settings={...DEFAULTS};
 let view='all', current=null, anim=null;
 // Ciclo que se está cerrando y si ya se pidió volver.
 let closing=null, leaving=false;
+// Qué notas cuenta el promedio grande ('proj', 'real' o 'closed'); se recuerda.
+let count=null;
+try{count=localStorage.getItem(KEY+':contar')}catch(e){}
 const picked=new Set(), HUES=[250,185,150,95,70,35,10,345,310,275];
 const calm=matchMedia('(prefers-reduced-motion: reduce)');
 const hue=i=>HUES[i%HUES.length];
@@ -273,10 +276,23 @@ function courseView(cy,m,key){
 }
 
 // ---- inicio: una portada por ciclo ----
-function chosen(){
-  if(view==='last')return lastCycles(data.cycles,3,settings,$('summers').checked);
+function chosen(base=data.cycles){
+  if(view==='last')return lastCycles(base,3,settings,$('summers').checked);
   if(view==='pick')return data.cycles.filter(c=>picked.has(c));
-  return data.cycles;
+  return base;
+}
+// Opciones que dan un número distinto ahora mismo, la que está puesta y sus ciclos.
+function counting(){
+  const closed=closedCycles(data.cycles,settings),now=allCourses(chosen());
+  const done=total(closed).c;
+  const has={
+    proj:totals(now,settings,hoped).c>totals(now,settings).c,
+    real:true,
+    // Al elegir ciclos a mano ya se decide cuáles entran.
+    closed:view!=='pick'&&done>0&&total(data.cycles).c>done
+  };
+  const mode=has[count]?count:count==='closed'||!has.proj?'real':'proj';
+  return {mode,has,closed,list:mode==='closed'?chosen(closed):chosen()};
 }
 const pendingIn=cy=>cy.m.filter(m=>course(m,settings).g===null).length;
 
@@ -290,7 +306,7 @@ function cover(cy,i){
   };
   updaters.push(()=>{
     const t=totals(cy.m,settings),p=totals(cy.m,settings,hoped),guess=p.c>t.c;
-    const pending=pendingIn(cy),included=chosen().includes(cy);
+    const pending=pendingIn(cy),included=counting().list.includes(cy);
     name.textContent=cy.n||'Ciclo sin nombre';
     setNumber(value,avg(guess?p:t,2));
     if(guess)value.prepend(el('span',{className:'approx',textContent:'≈'}));
@@ -306,14 +322,20 @@ function cover(cy,i){
 function header(){
   const graded=data.cycles.filter(c=>totals(c.m,settings).c);
   $('views').hidden=graded.length<2&&view==='all';
-  const list=chosen(),t=totals(allCourses(list),settings),p=totals(allCourses(list),settings,hoped);
-  // Si hay notas esperadas manda el proyectado; el de las reales queda debajo.
-  const guess=p.c>t.c;
+  const {mode,has,closed,list}=counting();
+  const t=totals(allCourses(list),settings,mode==='proj'?hoped:undefined);
   $('what').textContent=view==='all'?'Promedio ponderado de la carrera':view==='pick'?'Promedio de los ciclos elegidos':list.map(c=>c.n||'Ciclo sin nombre').join(' · ')||'Aún no hay ciclos que contar';
-  setNumber($('ppa'),avg(guess?p:t));$('ppa').classList.toggle('empty',!t.c&&!guess);
-  $('ppa').classList.toggle('guess',guess);$('proj').hidden=!guess;
+  setNumber($('ppa'),avg(t));$('ppa').classList.toggle('empty',!t.c);
+  $('ppa').classList.toggle('guess',mode==='proj');
+  $('count').hidden=!has.proj&&!has.closed;
+  for(const b of $('count').children){
+    b.hidden=!has[b.dataset.count];
+    b.setAttribute('aria-pressed',b.dataset.count===mode);
+    if(b.dataset.count==='closed')b.textContent='Hasta '+(closed.at(-1)?.n||'el anterior');
+  }
   document.querySelector('.seg').style.setProperty('--at',['all','last','pick'].indexOf(view));
-  $('sub').textContent=guess?'Solo con notas reales: '+avg(t)+' ('+plural(t.c,'crédito')+')':plural(t.c,'crédito')+' con nota';
+  const left=data.cycles.slice(closed.length).map(c=>c.n||'Ciclo sin nombre').join(', ');
+  $('sub').textContent=plural(t.c,'crédito')+(mode==='proj'?' contando lo que esperas':mode==='closed'?' · sin contar '+left:' con nota');
   $('sumwrap').hidden=view!=='last'||!data.cycles.some(isSummer);
   $('hint').hidden=view!=='pick';
   for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
@@ -557,6 +579,11 @@ for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{
   refresh();
 };
 $('summers').onchange=refresh;
+for(const b of $('count').children)b.onclick=()=>{
+  count=b.dataset.count;
+  try{localStorage.setItem(KEY+':contar',count)}catch(e){}
+  refresh();
+};
 $('aviso').onclick=()=>warn('');
 // Si el gesto de volver del celular ya animó la pantalla, no se anima otra vez.
 addEventListener('popstate',e=>syncScreen(e.hasUAVisualTransition));
