@@ -66,6 +66,7 @@ button.armed{background:var(--bad);color:var(--card)}
 .eyebrow{margin:0;font-size:.875rem;font-weight:500;color:var(--mut);text-wrap:balance}
 .big{margin:0;font-size:clamp(5rem,29vw,7rem);font-weight:700;line-height:1;letter-spacing:-.065em}
 .dec{opacity:.38;letter-spacing:-.045em}
+.big .dec{font-size:.6em;opacity:.58;letter-spacing:-.025em}
 .big.empty{opacity:.3}
 #sub{margin:4px 0 0}
 .seg{position:relative;display:grid;grid-template-columns:repeat(3,1fr);margin:20px 0 10px;padding:5px;border-radius:999px;background:var(--shell);box-shadow:inset 0 0 0 1px var(--hair)}

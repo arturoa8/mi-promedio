@@ -12,19 +12,23 @@ const ROUNDING={
   trunc:{label:'Al entero, hacia abajo',     offset:0,    fn:x=>Math.floor(x+1e-9)},
   none: {label:'Sin redondeo',               offset:0,    fn:x=>Math.round(x*1e9)/1e9}
 };
-// parts: cada examen se redondea al entero (.5 hacia arriba) antes de promediar.
+// parts: cada examen se redondea al entero (.5 hacia arriba) antes de promediar,
+// salvo en los cursos marcados "exact": hay profesores que no redondean.
 const DEFAULTS={pass:11,max:20,rounding:'int',parts:true};
-const partGrade=(g,rules)=>{const n=num(g);return n===null||!rules.parts?n:Math.floor(n+0.5+1e-9)};
+const roundsParts=(m,rules)=>rules.parts&&!m.exact;
+const partGrade=(g,whole)=>{const n=num(g);return n===null||!whole?n:Math.floor(n+0.5+1e-9)};
 
 function course(m,rules=DEFAULTS){
   if(m.e===undefined){const g=num(m.g??'');return {g,raw:g}}
   let sum=0,done=0,pend=0;
-  for(const x of parse(m.e)){const p=num(x.p)||0,g=partGrade(x.g,rules);if(g===null)pend+=p;else{sum+=p*g/100;done+=p}}
+  const whole=roundsParts(m,rules);
+  for(const x of parse(m.e)){const p=num(x.p)||0,g=partGrade(x.g,whole);if(g===null)pend+=p;else{sum+=p*g/100;done+=p}}
   const total=done+pend;
   return {raw:sum,sum,pend,total,g:pend===0&&total===100?ROUNDING[rules.rounding].fn(sum):null};
 }
 function totals(ms,rules){let c=0,s=0;for(const m of ms){const g=course(m,rules).g,cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g}}return {c,s}}
-const avg=t=>t.c?(t.s/t.c).toFixed(2):'–';
+// PPP y PPA van con 4 decimales, como en la universidad; las portadas, con 2.
+const avg=(t,decimals=4)=>t.c?(t.s/t.c).toFixed(decimals):'–';
 const isSummer=cy=>/verano/i.test(cy.n);
 // Los últimos n ciclos que ya tienen alguna nota; los veranos se cuentan solo si se pide.
 function lastCycles(cycles,n,rules,summers=false){
@@ -66,6 +70,10 @@ function cleanCourse(m,where){
     check(parts.length===2&&parts.every(p=>NUMERIC.test(p)),where+': evaluación no válida ("'+t.slice(0,30)+'").');
   }
   out.e=m.e;
+  if(m.exact!==undefined){
+    check(typeof m.exact==='boolean',where+': la marca de redondeo no es válida.');
+    if(m.exact)out.exact=true;
+  }
   // "en": nombres de las evaluaciones, en el mismo orden que "e" (opcional).
   if(m.en!==undefined){
     check(Array.isArray(m.en)&&m.en.length<=100&&m.en.every(n=>typeof n==='string'&&n.length<=100),where+': los nombres de evaluación no son válidos.');
@@ -118,4 +126,4 @@ function readRecord(text){
   return {cycles,skipped};
 }
 
-if(typeof module!=='undefined')module.exports={num,parse,pack,partGrade,course,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};
+if(typeof module!=='undefined')module.exports={num,parse,pack,roundsParts,partGrade,course,totals,avg,isSummer,lastCycles,cleanData,cleanSettings,readRecord,ROUNDING,DEFAULTS};

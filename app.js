@@ -153,7 +153,7 @@ function gradeStrip(m){
     node.hidden=!parts.some(x=>num(x.p)>0);
     parts.forEach((x,i)=>{
       const t=items[i];if(!t)return;
-      const p=num(x.p)||0,g=partGrade(x.g,settings),label=m.en?.[i]??'';
+      const p=num(x.p)||0,g=partGrade(x.g,roundsParts(m,settings)),label=m.en?.[i]??'';
       t.part.hidden=!p;t.part.style.flex=p+' '+p+' 30px';
       t.part.classList.toggle('pending',g===null);
       t.weight.textContent=p+'%';t.name.textContent=label;
@@ -178,6 +178,11 @@ function courseView(cy,m,key){
     body.append(el('div',{className:'two'},field('Nota final',m.g,v=>m.g=v,'decimal')),over);
   }else{
     const add=evaluations(body,m);
+    const exact=el('input',{type:'checkbox',checked:!!m.exact});
+    exact.onchange=()=>{if(exact.checked)m.exact=true;else delete m.exact;save();refresh()};
+    const exactRow=el('label',{className:'check'},exact,'En este curso no se redondean los exámenes');
+    body.append(exactRow);
+    updaters.push(()=>{exactRow.hidden=!settings.parts});
     const t=el('input',{value:target,inputMode:'decimal'});
     t.oninput=()=>{digitsOnly(t);target=num(t.value)??settings.pass;refresh()};
     goal.append('Nota que quiero en el curso',t);
@@ -204,7 +209,7 @@ function courseView(cy,m,key){
     if(!r.pend){info.textContent='Promedio antes de redondear: '+r.sum.toFixed(2);return}
     const need=(target-ROUNDING[settings.rounding].offset-r.sum)*100/r.pend;
     // Si falta un solo examen y se redondea, basta decir la nota entera.
-    const whole=settings.parts&&parse(m.e).filter(x=>num(x.g)===null&&num(x.p)>0).length===1;
+    const whole=roundsParts(m,settings)&&parse(m.e).filter(x=>num(x.g)===null&&num(x.p)>0).length===1;
     const n=whole?Math.ceil(need-1e-9):Math.ceil(need*10-1e-9)/10;
     info.textContent=need<=0?'Ya aseguraste un '+target+'.':n>settings.max?'Ya no alcanza para un '+target+'.':'Necesitas '+n.toFixed(whole?0:1)+' en promedio en el '+r.pend+'% pendiente.';
   });
@@ -230,7 +235,7 @@ function cover(cy,i){
   updaters.push(()=>{
     const t=totals(cy.m,settings),pending=pendingIn(cy),included=chosen().includes(cy);
     name.textContent=cy.n||'Ciclo sin nombre';
-    setNumber(value,avg(t));
+    setNumber(value,avg(t,2));
     detail.textContent=plural(cy.m.length,'curso')+' · '+plural(t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
     b.classList.toggle('now',i===data.cycles.length-1);
     b.classList.toggle('summer',isSummer(cy));
