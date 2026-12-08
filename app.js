@@ -31,6 +31,15 @@ function stagger(target,name,items){
   clearTimeout(staggers.get(target));
   target.classList.add(name);staggers.set(target,setTimeout(()=>target.classList.remove(name),950));
 }
+const EASE='cubic-bezier(.23,1,.32,1)';
+// Entrada de lo recién agregado: solo ese elemento, no lo que se redibuja.
+function appear(node){
+  if(!calm.matches)node?.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:260,easing:EASE});
+}
+// Salida de lo que se va a borrar; con "reducir movimiento" solo se desvanece.
+const fadeOut=node=>node.animate([{opacity:1},calm.matches?{opacity:0}:{opacity:0,transform:'scale(.97)'}],{duration:180,easing:EASE,fill:'forwards'}).finished;
+// La entrada de la portada: al abrir la app y al cargar una carrera entera.
+const introduce=()=>stagger(document.body,'intro',[document.querySelector('.hero'),...$('grid').children]);
 const allCourses=cycles=>cycles.flatMap(c=>c.m);
 const total=cycles=>totals(allCourses(cycles),settings);
 const plural=(n,word)=>n+' '+word+(n===1?'':'s');
@@ -72,10 +81,13 @@ function field(label,value,oninput,mode){
   return el('label',{},label,i);
 }
 function digitsOnly(i){const c=i.value.replace(/[^\d.,]/g,'');if(c!==i.value)i.value=c}
-function remove(text,fn){
-  const b=button(text,null,'quiet end');let armed=false;
-  b.onclick=()=>{
+function remove(text,fn,node){
+  const b=button(text,null,'quiet end');let armed=false,gone=false;
+  b.onclick=async()=>{
     if(!armed){armed=true;b.textContent='¿Seguro? Toca otra vez';b.classList.add('armed');setTimeout(()=>{armed=false;b.textContent=text;b.classList.remove('armed')},3000);return}
+    if(gone)return;
+    gone=true;
+    if(node)await fadeOut(node);
     fn();save();render();
   };
   return b;
@@ -104,7 +116,12 @@ function evaluations(body,m){
     body.append(el('div',{className:'row'},input('n','Nombre','Ej. Parcial'),input('p','Peso','0','decimal'),input('g','Nota','–','decimal'),del));
   });
   if(ev.length)body.append(el('p',{className:'mut',textContent:'Deja la nota vacía si está pendiente.'}));
-  return button('+ Evaluación',()=>{ev.push({p:'0',g:'',n:''});set();save();render()});
+  const cards=()=>[...$('screen').querySelectorAll('.course')];
+  return button('+ Evaluación',()=>{
+    const j=cards().indexOf(body.parentElement);
+    ev.push({p:'0',g:'',n:''});set();save();render();
+    appear([...cards()[j].querySelectorAll('.row:not(.head)')].at(-1));
+  });
 }
 
 // ---- notas dentro de las barras ----
@@ -189,7 +206,7 @@ function courseView(cy,m,key){
     body.append(goal,info,over);
     acts.append(add);
   }
-  acts.append(remove('Borrar curso',()=>cy.m.splice(cy.m.indexOf(m),1)));
+  acts.append(remove('Borrar curso',()=>cy.m.splice(cy.m.indexOf(m),1),d));
   body.append(acts);
   updaters.push(()=>{
     const r=course(m,settings);
@@ -278,7 +295,10 @@ function cycleScreen(){
   const inner=el('div',{className:'inner'});
   if(!cy.m.length)inner.append(el('p',{className:'mut',textContent:'Agrega los cursos de este ciclo con “Agregar curso”.'}));
   cy.m.forEach((m,j)=>inner.append(courseView(cy,m,'c'+i+'m'+j)));
-  const add=button('',()=>{cy.m.push({n:'',c:3,e:'25: 25: 25: 25:'});open.add('c'+i+'m'+(cy.m.length-1));save();render()},'primary island wide');
+  const add=button('',()=>{
+    cy.m.push({n:'',c:3,e:'25: 25: 25: 25:'});open.add('c'+i+'m'+(cy.m.length-1));save();render();
+    appear([...screen.querySelectorAll('.course')].at(-1));
+  },'primary island wide');
   add.append(el('span',{},'Agregar curso'),icon('plus'));
   inner.append(add);
   const edit=fold('e'+i,'edit');
@@ -336,12 +356,14 @@ function hideCycle(instant){
   $('home').inert=false;document.documentElement.classList.remove('locked');
   const tile=i===null||instant?null:tileOf(i);
   const done=()=>{closing=null;screen.style.pointerEvents='';screen.hidden=true;screen.textContent=''};
-  if(!tile){done();render();return}
+  if(instant||(i!==null&&!tile)){done();render();return}
   // Mientras se cierra, los toques llegan a las portadas de abajo.
-  closing=i;screen.style.pointerEvents='none';
-  const a=anim=screen.animate(calm.matches?[{opacity:1},{opacity:0}]:[{clipPath:from},{clipPath:clipTo(tile)}],{duration:calm.matches?150:240,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+  closing=i??-1;screen.style.pointerEvents='none';
+  // Un ciclo borrado ya no tiene portada a la que volver: se desvanece.
+  const frames=tile&&!calm.matches?[{clipPath:from},{clipPath:clipTo(tile)}]:[{opacity:1},{opacity:0}];
+  const a=anim=screen.animate(frames,{duration:!tile?180:calm.matches?150:240,easing:tile?'cubic-bezier(.32,.72,0,1)':EASE,fill:'forwards'});
   a.onfinish=()=>{if(anim!==a)return;done();a.cancel()};
-  tile.focus({preventScroll:true});
+  tile?.focus({preventScroll:true});
 }
 // Se vuelve una sola vez: un segundo toque antes de "popstate" retrocedía de más y salía de la app.
 function leave(){
@@ -411,6 +433,7 @@ async function exportData(){
 function replaceData(cycles,nextSettings){
   data={cycles};settings=nextSettings;open.clear();picked.clear();view='all';
   const saved=save();showSettings();render();
+  scrollTo(0,0);introduce();
   return saved;
 }
 
@@ -457,7 +480,6 @@ function loadRecord(){
   try{clean=cleanData({cycles:pasted.cycles})}catch(e){$('r-msg').textContent=e.message;return}
   $('record').close();
   replaceData(clean.cycles,settings);
-  scrollTo(0,0);
 }
 
 // ---- inicio ----
@@ -491,6 +513,6 @@ history.scrollRestoration='manual';
 document.addEventListener('touchstart',()=>{},{passive:true});
 
 load();showSettings();render();
-stagger(document.body,'intro',[document.querySelector('.hero'),...$('grid').children]);
+introduce();
 syncScreen();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
