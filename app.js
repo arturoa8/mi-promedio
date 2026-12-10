@@ -46,6 +46,7 @@ const introduce=()=>stagger(document.body,'intro',[document.querySelector('.hero
 const allCourses=cycles=>cycles.flatMap(c=>c.m);
 const total=cycles=>totals(allCourses(cycles),settings);
 const plural=(n,word)=>n+' '+word+(n===1?'':'s');
+const approved=n=>plural(n,'crédito')+(n===1?' aprobado':' aprobados');
 let toastTimer=null;
 function toast(text){
   const t=$('st');if(text)t.textContent=text;
@@ -318,7 +319,7 @@ function cover(cy,i){
     name.textContent=cy.n||'Ciclo sin nombre';
     setNumber(value,avg(guess?p:t,2));
     if(guess)value.prepend(el('span',{className:'approx',textContent:'≈'}));
-    detail.textContent=(guess?'Proyectado · ':'')+plural(cy.m.length,'curso')+' · '+plural(guess?p.c:t.c,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
+    detail.textContent=(guess?'Proyectado · ':'')+plural(cy.m.length,'curso')+' · '+plural(guess?p.ok:t.ok,'crédito')+(pending?' · '+plural(pending,'pendiente'):'');
     b.classList.toggle('now',i===data.cycles.length-1);
     b.classList.toggle('summer',isSummer(cy));
     b.classList.toggle('off',view!=='all'&&!included);
@@ -343,7 +344,7 @@ function header(){
   }
   document.querySelector('.seg').style.setProperty('--at',['all','last','pick'].indexOf(view));
   const left=data.cycles.slice(closed.length).map(c=>c.n||'Ciclo sin nombre').join(', ');
-  $('sub').textContent=plural(t.c,'crédito')+(mode==='proj'?' contando lo que esperas':mode==='closed'?' · sin contar '+left:' con nota');
+  $('sub').textContent=approved(t.ok)+(mode==='proj'?' contando lo que esperas':mode==='closed'?' · sin contar '+left:'');
   $('sumwrap').hidden=view!=='last'||!data.cycles.some(isSummer);
   $('hint').hidden=view!=='pick';
   for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
@@ -389,7 +390,7 @@ function cycleScreen(){
     title.textContent=cy.n||'Ciclo sin nombre';
     setNumber(value,avg(guess?p:t));value.classList.toggle('empty',!t.c&&!guess);
     tag.hidden=real.hidden=!guess;
-    meta.textContent=plural(guess?p.c:t.c,'crédito')+(guess?'':' con nota')+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado al cierre: '+(guess?avg(totals(until,settings,hoped)):acc);
+    meta.textContent=approved(guess?p.ok:t.ok)+(pending?' · '+plural(pending,'pendiente'):'')+' · Acumulado al cierre: '+(guess?avg(totals(until,settings,hoped)):acc);
     real.textContent=t.c?'Solo con notas reales: '+avg(t)+' · acumulado '+acc:'Todavía no hay notas reales en este ciclo.';
   });
   screen.scrollTop=keep;
@@ -533,7 +534,7 @@ async function importData(file){
   warn('');
   const nextSettings=next.settings??settings;
   const t=totals(allCourses(next.cycles),nextSettings);
-  const question='El archivo tiene '+describe(next.cycles)+' (PPA '+avg(t)+', '+t.c+' créditos).\n\n'+
+  const question='El archivo tiene '+describe(next.cycles)+' (PPA '+avg(t)+', '+approved(t.ok)+').\n\n'+
     (data.cycles.length?'Reemplazará tus datos actuales ('+describe(data.cycles)+'). ¿Continuar?':'¿Cargarlo?');
   if(!confirm(question)){backupMessage('Importación cancelada. No cambió nada.');return}
   const saved=replaceData(next.cycles,nextSettings);
@@ -549,7 +550,7 @@ function checkRecord(){
   if(!pasted){msg.textContent=text.trim()?'No reconozco cursos en ese texto. Copia las filas completas del récord, desde el ciclo hasta la nota.':'';return}
   const all=allCourses(r.cycles),t=totals(all,settings),pending=all.filter(m=>m.e!==undefined).length;
   msg.textContent=[
-    'Encontré '+describe(r.cycles)+': PPA '+avg(t)+' en '+plural(t.c,'crédito')+'.',
+    'Encontré '+describe(r.cycles)+': PPA '+avg(t)+', '+approved(t.ok)+'.',
     pending?'Los cursos sin nota ('+pending+') entran con 4 evaluaciones de 25%. Cámbialas por las reales.':'',
     r.cycles[0].n==='Sin ciclo'?'Hay cursos sin ciclo: copia desde la primera fila.':'',
     r.skipped.length?'No se cargan por no tener nota numérica: '+r.skipped.join(', ')+'.':''

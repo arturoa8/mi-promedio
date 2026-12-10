@@ -49,7 +49,8 @@ function needed(m,rules,target){
 }
 const finalGrade=(m,rules)=>course(m,rules).g;
 // Con gradeOf=hoped sale el promedio proyectado; los oficiales usan solo notas reales.
-function totals(ms,rules,gradeOf=finalGrade){let c=0,s=0;for(const m of ms){const g=gradeOf(m,rules),cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g}}return {c,s}}
+// c: créditos que promedian (también los desaprobados); ok: solo los aprobados, que son los que se acumulan.
+function totals(ms,rules,gradeOf=finalGrade){let c=0,s=0,ok=0;for(const m of ms){const g=gradeOf(m,rules),cr=num(m.c)||0;if(g!==null){c+=cr;s+=cr*g;if(g>=rules.pass)ok+=cr}}return {c,s,ok}}
 // PPP y PPA van con 4 decimales, como en la universidad; las portadas, con 2.
 const avg=(t,decimals=4)=>t.c?(t.s/t.c).toFixed(decimals):'–';
 const isSummer=cy=>/verano/i.test(cy.n);
